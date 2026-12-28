@@ -44,6 +44,10 @@ class GlyphInfo {
 
   /// 0 none, 1 mark attachment, 2 cursive attachment.
   int attachType = 0;
+
+  /// Whether this is an unsubstituted default-ignorable character (ZWJ,
+  /// ZWNJ, ...): hidden after shaping, skipped by GPOS.
+  bool ignorable = false;
 }
 
 /// The glyph sequence a lookup operates on.
@@ -61,10 +65,14 @@ class GlyphBuffer {
   /// The glyphs, in processing order.
   final List<GlyphInfo> glyphs;
 
+  /// Whether lookups skip default-ignorable glyphs (true while GPOS runs).
+  bool skipIgnorables = false;
+
   int _classOf(int gid) => font.gdef?.glyphClass(gid) ?? 0;
 
   /// Whether [lookup] skips [g] because of its flag.
   bool skips(GlyphInfo g, LookupTable lookup) {
+    if (skipIgnorables && g.ignorable) return true;
     switch (g.glyphClass) {
       case 1:
         return lookup.ignoreBaseGlyphs;
@@ -102,7 +110,8 @@ class GlyphBuffer {
   void replace(int i, int gid) {
     glyphs[i]
       ..gid = gid
-      ..glyphClass = _classOf(gid);
+      ..glyphClass = _classOf(gid)
+      ..ignorable = false;
   }
 
   /// Replaces [count] glyphs from [start] with [gids], all taking the cluster

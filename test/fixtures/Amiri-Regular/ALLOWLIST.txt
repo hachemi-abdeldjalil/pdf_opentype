@@ -1,0 +1,2 @@
+# Amiri fixtures allowed to differ from hb-shape, one file name per line with a reason.
+# Empty: every Amiri case matches.

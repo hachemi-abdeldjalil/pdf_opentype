@@ -7,11 +7,18 @@ import '../helpers.dart';
 
 void main() {
   late Cmap naskh;
-  setUpAll(() => naskh = OpenTypeFont.parse(loadFont('NotoNaskhArabic-VF.ttf')).cmap);
+  setUpAll(() =>
+      naskh = OpenTypeFont.parse(loadFont('NotoNaskhArabic-VF.ttf')).cmap);
 
-  test('reorders marks by combining class, keeping equal classes stable', () {
-    expect(normalizeArabic([0x0628, 0x0651, 0x064E], naskh), [0x0628, 0x064E, 0x0651]);
-    expect(normalizeArabic([0x0628, 0x064E, 0x0651, 0x0633], naskh), [0x0628, 0x064E, 0x0651, 0x0633]);
+  test('reorders marks like HarfBuzz: shadda before vowels, sukun after', () {
+    // HarfBuzz remaps the Arabic fixed-position classes so shadda (33)
+    // sorts before fatha (30); hb-shape output confirms it.
+    expect(normalizeArabic([0x0628, 0x064E, 0x0651], naskh),
+        [0x0628, 0x0651, 0x064E]);
+    expect(normalizeArabic([0x0628, 0x0651, 0x064E, 0x0633], naskh),
+        [0x0628, 0x0651, 0x064E, 0x0633]);
+    expect(normalizeArabic([0x0628, 0x0652, 0x064B], naskh),
+        [0x0628, 0x064B, 0x0652]);
   });
 
   test('composes alef + madda when the font has alef madda', () {

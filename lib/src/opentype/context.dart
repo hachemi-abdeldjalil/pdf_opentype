@@ -25,14 +25,20 @@ List<int>? _matchInput(GlyphBuffer buf, int pos, LookupTable lookup, int mask,
   final positions = [pos];
   var i = pos;
   for (var k = 1; k < count; k++) {
-    i = buf.next(i, lookup);
-    while (i != -1 && buf.glyphs[i].mask & mask == 0) {
-      i = buf.next(i, lookup);
-    }
+    i = nextInput(buf, i, lookup, mask);
     if (i == -1 || !m(k, buf.glyphs[i].gid)) return null;
     positions.add(i);
   }
   return positions;
+}
+
+/// Next glyph after [i] that [lookup] does not skip, or -1 when there is
+/// none or when its mask does not intersect [mask] (HarfBuzz fails the
+/// match rather than skipping such a glyph).
+int nextInput(GlyphBuffer buf, int i, LookupTable lookup, int mask) {
+  final j = buf.next(i, lookup);
+  if (j == -1 || buf.glyphs[j].mask & mask == 0) return -1;
+  return j;
 }
 
 bool _matchBacktrack(

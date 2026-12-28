@@ -4,6 +4,9 @@ import 'cmap.dart';
 import 'gdef.dart';
 import 'gpos.dart';
 import 'gsub.dart';
+import '../shaper/script.dart';
+import '../shaper/shaped_glyph.dart';
+import '../shaper/shaper.dart';
 import 'hmtx.dart';
 import 'reader.dart';
 
@@ -104,4 +107,9 @@ class OpenTypeFont {
 
   /// Glyph positioning, when the font has a `GPOS` table.
   Gpos? gpos;
+
+  /// Shapes [text]; see [shapeCodePoints].
+  ShapeResult shape(String text, {Script? script, String language = 'dflt'}) =>
+      shapeCodePoints(this, text.runes.toList(),
+          script: script, language: language);
 }

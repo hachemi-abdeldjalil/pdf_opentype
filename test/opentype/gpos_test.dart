@@ -21,12 +21,15 @@ FontReader _gpos(List<int> lookupListWords) =>
     _words([0x0001, 0x0000, 10, 12, 14, 0, 0, ...lookupListWords]);
 
 void main() {
-  test('mark lookups attach fatha to the initial beh skeleton (Noto Naskh)', () {
+  test('mark lookups attach fatha to the initial beh skeleton (Noto Naskh)',
+      () {
     final font = OpenTypeFont.parse(loadFont('NotoNaskhArabic-VF.ttf'));
     final gpos = font.gpos!;
     // 19 is the init form of the beh skeleton (see gsub_test).
-    final buf = GlyphBuffer(font, [GlyphInfo(19, 0), GlyphInfo(font.cmap.glyphFor(0x064E), 1)]);
-    for (final i in gpos.lookupIndices(script: 'arab', language: 'dflt', feature: 'mark')) {
+    final buf = GlyphBuffer(
+        font, [GlyphInfo(19, 0), GlyphInfo(font.cmap.glyphFor(0x064E), 1)]);
+    for (final i in gpos.lookupIndices(
+        script: 'arab', language: 'dflt', feature: 'mark')) {
       gpos.applyLookup(i, buf);
     }
     Gpos.finishOffsets(buf);
@@ -40,8 +43,12 @@ void main() {
   test('kern makes AV tighter (Cairo)', () {
     final font = OpenTypeFont.parse(loadFont('Cairo-VF.ttf'));
     final gpos = font.gpos!;
-    final buf = GlyphBuffer(font, [GlyphInfo(font.cmap.glyphFor(0x41), 0), GlyphInfo(font.cmap.glyphFor(0x56), 1)]);
-    for (final i in gpos.lookupIndices(script: 'latn', language: 'dflt', feature: 'kern')) {
+    final buf = GlyphBuffer(font, [
+      GlyphInfo(font.cmap.glyphFor(0x41), 0),
+      GlyphInfo(font.cmap.glyphFor(0x56), 1)
+    ]);
+    for (final i in gpos.lookupIndices(
+        script: 'latn', language: 'dflt', feature: 'kern')) {
       gpos.applyLookup(i, buf);
     }
     expect(buf.glyphs[0].xAdvance, lessThan(0));
@@ -53,7 +60,8 @@ void main() {
     final r = _gpos([1, 4, 1, 0, 1, 8, 1, 8, 0x0004, 0xFFCE, 1, 1, 7]);
     final gpos = Gpos(r, 0);
     final font = OpenTypeFont.parse(loadFont('Tajawal-Regular.ttf'));
-    final buf = GlyphBuffer(font, [GlyphInfo(7, 0)..xAdvance = 600, GlyphInfo(8, 1)..xAdvance = 600]);
+    final buf = GlyphBuffer(font,
+        [GlyphInfo(7, 0)..xAdvance = 600, GlyphInfo(8, 1)..xAdvance = 600]);
     gpos.applyLookup(0, buf);
     expect(buf.glyphs[0].xAdvance, 550);
     expect(buf.glyphs[1].xAdvance, 600);

@@ -1,7 +1,13 @@
-// Compiled with `dart compile wasm` in CI to prove the library has no
-// platform-specific imports. Later tasks make it exercise the real parser.
+// Compiled to Wasm by CI to prove the library has no dart:io dependency.
+import 'dart:typed_data';
+
 import 'package:pdf_opentype/pdf_opentype.dart';
 
 void main() {
   print(packageVersion);
+  try {
+    OpenTypeFont.parse(ByteData(12));
+  } on UnsupportedFontError catch (e) {
+    print('${Script.arabic}: $e');
+  }
 }

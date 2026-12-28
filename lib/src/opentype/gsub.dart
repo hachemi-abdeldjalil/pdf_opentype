@@ -114,10 +114,7 @@ class Gsub extends LayoutTable {
       var i = pos;
       var ok = true;
       for (var k = 1; k < compCount; k++) {
-        i = buf.next(i, lookup);
-        while (i != -1 && buf.glyphs[i].mask & mask == 0) {
-          i = buf.next(i, lookup);
-        }
+        i = nextInput(buf, i, lookup, mask);
         if (i == -1 || buf.glyphs[i].gid != r.u16(lig + 4 + (k - 1) * 2)) {
           ok = false;
           break;
