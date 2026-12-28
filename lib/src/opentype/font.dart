@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'cmap.dart';
+import 'gdef.dart';
 import 'hmtx.dart';
 import 'reader.dart';
 
@@ -58,7 +59,7 @@ class OpenTypeFont {
       throw UnsupportedFontError(
           'CFF outlines are not supported yet; use a TrueType (.ttf) font');
     }
-    return OpenTypeFont._(
+    final font = OpenTypeFont._(
       r,
       tables,
       r.u16(head.offset + 18),
@@ -66,6 +67,9 @@ class OpenTypeFont {
       Cmap.parse(r, cmap.offset),
       Hmtx(r, hmtx.offset, r.u16(hhea.offset + 34)),
     );
+    final gdef = tables['GDEF'];
+    if (gdef != null) font.gdef = Gdef(r, gdef.offset);
+    return font;
   }
 
   /// Reader over the whole file.
@@ -85,4 +89,7 @@ class OpenTypeFont {
 
   /// Horizontal metrics.
   final Hmtx hmtx;
+
+  /// Glyph definitions, when the font has a `GDEF` table.
+  Gdef? gdef;
 }

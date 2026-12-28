@@ -66,18 +66,24 @@ void main() {
     });
 
     test('init feature has ascending lookup indices', () {
-      final l = gsub.lookupIndices(script: 'arab', language: 'dflt', feature: 'init');
+      final l =
+          gsub.lookupIndices(script: 'arab', language: 'dflt', feature: 'init');
       expect(l, isNotEmpty);
       expect(l, orderedEquals(l.toList()..sort()));
       expect(l.every((i) => i < gsub.lookupCount), isTrue);
     });
 
     test('unknown feature yields nothing', () {
-      expect(gsub.lookupIndices(script: 'arab', language: 'dflt', feature: 'zzzz'), isEmpty);
+      expect(
+          gsub.lookupIndices(script: 'arab', language: 'dflt', feature: 'zzzz'),
+          isEmpty);
     });
 
     test('unknown script falls back to DFLT or nothing without throwing', () {
-      expect(() => gsub.lookupIndices(script: 'zzzz', language: 'dflt', feature: 'init'), returnsNormally);
+      expect(
+          () => gsub.lookupIndices(
+              script: 'zzzz', language: 'dflt', feature: 'init'),
+          returnsNormally);
     });
 
     test('lookups have valid types and subtables', () {
@@ -88,7 +94,8 @@ void main() {
   });
 
   test('ValueRecord reads only the fields its format names', () {
-    final v = ValueRecord.read(_bytes([0xFFF6, 0x0014]), 0, 0x0005); // xPlacement + xAdvance
+    final v = ValueRecord.read(
+        _bytes([0xFFF6, 0x0014]), 0, 0x0005); // xPlacement + xAdvance
     expect(v.xPlacement, -10);
     expect(v.yPlacement, 0);
     expect(v.xAdvance, 20);
