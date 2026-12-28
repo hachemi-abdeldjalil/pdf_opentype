@@ -37,7 +37,18 @@ class SyntheticCmap {
     if (cached != null) return cached;
     int? cp;
     if (sourceChars.isNotEmpty) {
-      final pf = _presentationForms['${sourceChars.join(',')}/${form.index}'];
+      final key = sourceChars.join(',');
+      var pf = _presentationForms['$key/${form.index}'];
+      if (pf == null && sourceChars.length > 1) {
+        // Ligatures only have isolated and final forms; a ligature that
+        // kept its first letter's init/medi mask is one of those.
+        final ligForm = switch (form) {
+          ArabicForm.init => ArabicForm.isol,
+          ArabicForm.medi => ArabicForm.fina,
+          _ => form,
+        };
+        pf = _presentationForms['$key/${ligForm.index}'];
+      }
       if (pf != null && _free(pf, gid)) cp = pf;
       if (cp == null &&
           sourceChars.length == 1 &&

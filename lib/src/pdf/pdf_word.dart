@@ -27,6 +27,29 @@ bool _numberPunct(int cp) =>
     cp == 0x2D ||
     cp == 0x25;
 
+/// Splits a logical Arabic word into runs: `ltr` runs are numbers and
+/// Latin (with number punctuation between them), laid out left to right
+/// inside the right-to-left word; everything else is an `rtl` run.
+List<({List<int> chars, bool ltr})> splitRuns(List<int> logical) {
+  final ltr = [for (final cp in logical) _ltr(cp)];
+  for (var i = 1; i + 1 < logical.length; i++) {
+    if (!ltr[i] && _numberPunct(logical[i]) && ltr[i - 1] && ltr[i + 1]) {
+      ltr[i] = true;
+    }
+  }
+  final runs = <({List<int> chars, bool ltr})>[];
+  var i = 0;
+  while (i < logical.length) {
+    var j = i;
+    while (j < logical.length && ltr[j] == ltr[i]) {
+      j++;
+    }
+    runs.add((chars: logical.sublist(i, j), ltr: ltr[i]));
+    i = j;
+  }
+  return runs;
+}
+
 /// Undoes what `pdf`'s bidi step did to an Arabic word: presentation forms
 /// become their letters (dropping the U+0020 of the FE70-series mark forms)
 /// and the character-by-character reversal is reversed again, keeping digit
@@ -36,33 +59,18 @@ PdfWord normalizePdfWord(String word) {
   if (!runes.any(presentationFormTable.containsKey)) {
     return PdfWord(runes, fromVisual: false);
   }
-  final logical = <int>[
+  final reversed = <int>[
     for (final r in runes.reversed)
       if (presentationFormTable[r] case final f?)
         ...f.chars.where((c) => c != 0x20)
       else
         r,
   ];
-  // Runs that bidi laid out left to right (numbers, Latin) are back to front
-  // after the whole-word reversal: flip each run again.
-  final ltr = [for (final cp in logical) _ltr(cp)];
-  for (var i = 1; i + 1 < logical.length; i++) {
-    if (!ltr[i] && _numberPunct(logical[i]) && ltr[i - 1] && ltr[i + 1]) {
-      ltr[i] = true;
-    }
-  }
-  var i = 0;
-  while (i < logical.length) {
-    if (!ltr[i]) {
-      i++;
-      continue;
-    }
-    var j = i;
-    while (j < logical.length && ltr[j]) {
-      j++;
-    }
-    logical.setRange(i, j, logical.sublist(i, j).reversed.toList());
-    i = j;
-  }
+  // Runs that bidi laid out left to right are back to front after the
+  // whole-word reversal: flip each of them again.
+  final logical = <int>[
+    for (final run in splitRuns(reversed))
+      ...(run.ltr ? run.chars.reversed : run.chars),
+  ];
   return PdfWord(logical, fromVisual: true);
 }

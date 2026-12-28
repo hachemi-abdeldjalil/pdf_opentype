@@ -15,7 +15,7 @@ jobs:
       - run: dart analyze --fatal-infos
       - run: dart test
       - name: Test against the lowest supported pdf version
-        run: dart pub downgrade && dart test && dart pub upgrade
+        run: dart pub downgrade pdf && dart test && dart pub upgrade
       - name: Prove the library compiles to Wasm
         run: dart compile wasm tool/wasm_check.dart -o /tmp/check.wasm
       - name: pub.dev score
