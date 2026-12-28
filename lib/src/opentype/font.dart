@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'cmap.dart';
 import 'gdef.dart';
+import 'gsub.dart';
 import 'hmtx.dart';
 import 'reader.dart';
 
@@ -69,6 +70,8 @@ class OpenTypeFont {
     );
     final gdef = tables['GDEF'];
     if (gdef != null) font.gdef = Gdef(r, gdef.offset);
+    final gsub = tables['GSUB'];
+    if (gsub != null) font.gsub = Gsub(r, gsub.offset);
     return font;
   }
 
@@ -92,4 +95,7 @@ class OpenTypeFont {
 
   /// Glyph definitions, when the font has a `GDEF` table.
   Gdef? gdef;
+
+  /// Glyph substitutions, when the font has a `GSUB` table.
+  Gsub? gsub;
 }

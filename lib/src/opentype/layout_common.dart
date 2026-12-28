@@ -217,16 +217,16 @@ abstract class LayoutTable {
   /// The lookup at [index], with extension subtables resolved.
   LookupTable lookup(int index) => _lookups.putIfAbsent(index, () {
         final o = _lookupList + r.u16(_lookupList + 2 + index * 2);
-        var type = r.u16(o);
+        final outerType = r.u16(o);
+        var type = outerType;
         final flag = r.u16(o + 2);
         final n = r.u16(o + 4);
         final offsets = <int>[];
         for (var i = 0; i < n; i++) {
           var sub = o + r.u16(o + 6 + i * 2);
-          if (type == _extensionType) {
-            final inner = r.u16(sub + 2);
+          if (outerType == _extensionType) {
+            type = r.u16(sub + 2);
             sub = sub + r.u32(sub + 4);
-            type = inner;
           }
           offsets.add(sub);
         }
