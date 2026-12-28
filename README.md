@@ -1,3 +1,110 @@
 # pdf_opentype
 
-OpenType shaping for the `pdf` package in pure Dart. Work in progress.
+Correct Arabic in PDFs made with the [`pdf`](https://pub.dev/packages/pdf)
+package, in pure Dart. `pdf` picks letter forms from the Unicode
+presentation forms and ignores the font's layout tables, so ligatures,
+diacritic placement and kerning are lost and some fonts drop letters
+outright. `pdf_opentype` runs the font's own GSUB and GPOS tables, the way
+HarfBuzz does, and hands `pdf` the shaped, positioned glyphs. No native
+code, so it works on the VM, in Flutter, on the web and under Wasm.
+
+![The same invoice with pw.Font.ttf on the left and ShapedFont.ttf on the right](doc/before_after.png)
+
+Left: `pw.Font.ttf` (`pdf` alone). Right: `ShapedFont.ttf`. Same font
+(Cairo), same text. Source: [example/main.dart](example/main.dart).
+
+## Install
+
+```yaml
+dependencies:
+  pdf: ^3.11.0
+  pdf_opentype: ^0.1.0
+```
+
+## Migrate
+
+One line:
+
+```dart
+// before
+final font = pw.Font.ttf(bytes);
+// after
+final font = ShapedFont.ttf(bytes);
+```
+
+Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
+`ThemeData.withFont(base: ...)`, and so on.
+
+## What you get
+
+- Letter forms from the font's GSUB table, including contextual forms and
+  stylistic ligatures, not only the four Unicode presentation forms.
+- Ligatures such as lam-alef and the Allah ligature where the font has them.
+- Diacritics placed by the font's anchors (GPOS mark positioning), so
+  fatha, kasra, shadda and friends sit where the designer put them.
+- Kerning and cursive attachment.
+- Persian, Urdu, Kurdish, Pashto and the other languages of the Arabic
+  script, whose extra letters have no presentation forms at all.
+- Real text: the glyphs map back to Unicode through the ToUnicode table, so
+  copy, search and screen readers work on the output.
+- Web and Wasm: the shaper is plain Dart over `ByteData`.
+
+## Limits
+
+- `ShapedFont` must be the base font of a style. `pdf` hands fallback fonts
+  one letter at a time (dart_pdf issue 1743), so a shaped font listed in
+  `fontFallback` cannot join anything. Pair it with a font that also covers
+  Latin, or put Latin text in its own `TextSpan` with its own font.
+- TrueType outlines only. `.otf` fonts with CFF outlines are refused with
+  `UnsupportedFontError`, as `pdf` cannot embed them either.
+- Arabic script family only in 0.1. Indic and other complex scripts are
+  planned; Latin and other simple scripts pass through with their own
+  OpenType features applied.
+- Letter spacing: `pdf` adds the spacing after every glyph, so
+  `ShapedFont` cancels it after zero-width diacritics to keep them on their
+  base. Spacing between letters still applies.
+- A few words crash inside `pdf`'s own bidi step before any font is
+  consulted (dart_pdf issue 1920, for example `أُغلق في` with
+  `textDirection: rtl`). `ShapedFont` shapes Arabic correctly under
+  `textDirection: ltr` as well, which avoids that step.
+
+## How it compares with pdf_text_shaper
+
+|                     | pdf_opentype                  | pdf_text_shaper             |
+|---------------------|-------------------------------|-----------------------------|
+| Shaping engine      | Pure Dart                     | HarfBuzz through FFI        |
+| Web and Wasm        | Yes                           | No                          |
+| Output              | Real text, selectable         | Glyph outlines drawn as paths |
+| Integration         | A `pw.Font`, nothing else     | A separate drawing widget   |
+
+## Standalone shaping
+
+The shaper works without `pdf`:
+
+```dart
+final font = OpenTypeFont.parse(bytes);
+final result = font.shape('السلام عليكم');
+for (final g in result.glyphs) {
+  print('${g.gid} ${g.xAdvance} ${g.xOffset},${g.yOffset}');
+}
+```
+
+`ShapeResult.glyphs` is in visual order (left to right on the page) with
+advances and offsets in font units.
+
+## Verified against HarfBuzz
+
+The parity suite compares every glyph, advance and offset with
+`hb-shape` 15.2.0 on seven fonts (Noto Naskh Arabic, Noto Sans Arabic,
+Noto Kufi Arabic, Amiri, Cairo, Tajawal, IBM Plex Sans Arabic) over 1239
+fixtures. All seven fonts match exactly; the Amiri allowlist for tolerated
+differences is empty.
+
+## Contributing
+
+- `tool/fetch_fonts.sh` downloads the test fonts.
+- `dart run tool/gen_fixtures.dart` regenerates the HarfBuzz fixtures
+  (needs `hb-shape` on the PATH).
+- `dart run tool/gen_unicode_data.dart` regenerates the Unicode tables
+  from the UCD files in `tool/ucd/`.
+- `tool/release_checklist.md` is the release procedure.
