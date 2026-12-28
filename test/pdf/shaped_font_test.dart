@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bidi/bidi.dart' as bidi;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_opentype/pdf_opentype.dart';
@@ -16,9 +17,16 @@ Future<String> render(pw.Widget child) async {
   return latin1.decode(await doc.save());
 }
 
+/// What `pdf` hands a font for [text]: the bidi visual form, split on spaces.
+List<String> pdfWords(String text) =>
+    String.fromCharCodes(bidi.logicalToVisual(text)).split(' ');
+
 /// Every `[...]TJ` array of the first content stream, as raw text.
-List<String> tjArrays(String pdf) =>
-    RegExp(r'\[([^\]]*)\]TJ').allMatches(pdf).map((m) => m.group(1)!).toList();
+List<String> tjArrays(String pdf) => RegExp(r'\[([^\]]*)\]TJ')
+    .allMatches(pdf)
+    .map((m) => m.group(1)!)
+    .where((a) => a.trim().isNotEmpty)
+    .toList();
 
 /// The 4-hex CIDs of a TJ array, in order.
 List<String> cids(String tj) => RegExp(r'[0-9a-f]{4}')
@@ -171,12 +179,51 @@ void main() {
       expect(n.isRuneSupported(0x1AB0), isFalse);
     });
 
-    test('putText writes CIDs and x adjustments into the open TJ array', () {
+    test('putText wraps the word in ActualText and writes CIDs', () {
       final s = _FakeStream()..putString('BT /F1 20 Tf 0 0 Td [');
       font.putText(s, 'لا');
       final out = s.toString().substring('BT /F1 20 Tf 0 0 Td ['.length);
-      expect(out, matches(RegExp(r'^(-?[\d.]+ )?<[0-9a-f]{4}>( -?[\d.]+)?$')));
+      expect(
+          out,
+          matches(RegExp(r'^\]TJ /Span <</ActualText <FEFF06440627>>> BDC \['
+              r'(-?[\d.]+ )?<[0-9a-f]{4}>( -?[\d.]+)?\]TJ EMC \[$')));
       expect(font.unicodeCMap.cmap, contains(0xFEFB));
+    });
+
+    test('numbers with Arabic separators keep their digit order', () {
+      final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
+      int g(int cp) => a.openType.cmap.glyphFor(cp);
+      expect(a.shaped('١٢٫٥').map((x) => x.gid),
+          [g(0x661), g(0x662), g(0x66B), g(0x665)]);
+      expect(a.shaped('،2026').map((x) => x.gid),
+          [g(0x60C), g(0x32), g(0x30), g(0x32), g(0x36)]);
+    });
+
+    List<String> keys(Iterable<ShapedGlyph> gs) =>
+        [for (final x in gs) '${x.gid}@${x.xOffset},${x.yOffset}'];
+
+    test('lam-alef vowels shape as in logical text', () {
+      final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
+      for (final text in ['لَا', 'السَّلَام', 'لِأَنَّ', 'لاً']) {
+        final logical = shapeCodePoints(a.openType, text.runes.toList(),
+                script: Script.arabic)
+            .glyphs;
+        expect(keys(a.shaped(pdfWords(text).single)), keys(logical),
+            reason: text);
+      }
+    });
+
+    test('brackets around an rtl word get the mirrored glyphs', () {
+      final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
+      final gs = a.shaped(pdfWords('(سلام)').single);
+      expect(gs.first.gid, a.openType.cmap.glyphFor(0x28));
+      expect(gs.last.gid, a.openType.cmap.glyphFor(0x29));
+    });
+
+    test('the word ligature U+FDFA shapes to its own glyph', () {
+      final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
+      final gs = a.shaped('ﷺ');
+      expect(gs.map((x) => x.gid), [a.openType.cmap.glyphFor(0xFDFA)]);
     });
 
     test('two documents do not share registrations', () {

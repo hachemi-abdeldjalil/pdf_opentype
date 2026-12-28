@@ -49,4 +49,38 @@ void main() {
     expect(w.logical, isNot(contains(0x20)));
     expect(w.logical, contains(0x064B));
   });
+
+  test('number and punctuation words stay in the order pdf gives them', () {
+    for (final text in ['2026،', '١٢٫٥', '٢٠٢٦؟', '٥٠٪', '(2026)']) {
+      final visual = pdfWords(text).single;
+      final w = normalizePdfWord(visual);
+      expect(w.fromVisual, isFalse, reason: text);
+      expect(w.logical, visual.runes.toList(), reason: text);
+    }
+  });
+
+  test('a word of letters without presentation forms is taken as logical', () {
+    // Documented limit: pdf's rtl step reverses such a word and nothing in
+    // the word says so; text given in logical order (ltr) must keep working.
+    final w = normalizePdfWord('ګډ');
+    expect(w.fromVisual, isFalse);
+    expect(w.logical, 'ګډ'.runes.toList());
+  });
+
+  test('a vowel on the lam of a lam-alef ligature goes back to the lam', () {
+    for (final text in ['لَا', 'السَّلَام', 'لاً']) {
+      expect(
+          normalizePdfWord(pdfWords(text).single).logical, text.runes.toList(),
+          reason: text);
+    }
+  });
+
+  test('brackets are un-mirrored back to logical order', () {
+    expect(normalizePdfWord(pdfWords('(سلام)').single).logical,
+        '(سلام)'.runes.toList());
+  });
+
+  test('word ligatures with spaces inside are kept whole', () {
+    expect(normalizePdfWord('ﷺ').logical, [0xFDFA]);
+  });
 }

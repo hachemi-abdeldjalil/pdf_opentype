@@ -1,3 +1,5 @@
+import '../shaper/joining.dart';
+import '../shaper/mirror.dart';
 import '../shaper/script.dart';
 import '../shaper/unicode_data.dart';
 
@@ -25,7 +27,25 @@ bool _numberPunct(int cp) =>
     cp == 0x3A ||
     cp == 0x2F ||
     cp == 0x2D ||
-    cp == 0x25;
+    cp == 0x25 ||
+    cp == 0x066B ||
+    cp == 0x066C;
+
+bool _arabicPunct(int cp) =>
+    (cp >= 0x0600 && cp <= 0x061F) ||
+    (cp >= 0x066A && cp <= 0x066D) ||
+    cp == 0x06D4 ||
+    cp == 0x06DD ||
+    cp == 0xFD3E ||
+    cp == 0xFD3F;
+
+/// Whether [cp] is an Arabic-script letter or mark (not a digit or sign).
+bool isArabicLetter(int cp) =>
+    scriptOf(cp) == Script.arabic && !_arabicPunct(cp);
+
+bool _tanween(int cp) => cp >= 0x064B && cp <= 0x064D;
+
+bool _isMark(int cp) => joiningTypeOf(cp) == JoiningType.T;
 
 /// Splits a logical Arabic word into runs: `ltr` runs are numbers and
 /// Latin (with number punctuation between them), laid out left to right
@@ -51,21 +71,44 @@ List<({List<int> chars, bool ltr})> splitRuns(List<int> logical) {
 }
 
 /// Undoes what `pdf`'s bidi step did to an Arabic word: presentation forms
-/// become their letters (dropping the U+0020 of the FE70-series mark forms)
-/// and the character-by-character reversal is reversed again, keeping digit
-/// and Latin runs inside the word in their reading order.
+/// become their letters (dropping the U+0020 of the mark-only forms), the
+/// character-by-character reversal is reversed again (keeping digit and
+/// Latin runs inside the word in their reading order), mirrored brackets
+/// are mirrored back and a vowel bidi left after a lam-alef ligature goes
+/// back onto the lam. A word with no presentation form is taken as logical.
+// shortcut: a word made only of letters that have no presentation form
+// (Pashto ګ ډ ...) comes from pdf's rtl step reversed and is drawn that
+// way, since reversing every such word would break text given in logical
+// order (textDirection ltr); revisit if pdf ever passes the direction.
 PdfWord normalizePdfWord(String word) {
   final runes = word.runes.toList();
   if (!runes.any(presentationFormTable.containsKey)) {
     return PdfWord(runes, fromVisual: false);
   }
-  final reversed = <int>[
-    for (final r in runes.reversed)
-      if (presentationFormTable[r] case final f?)
-        ...f.chars.where((c) => c != 0x20)
-      else
-        r,
-  ];
+  final reversed = <int>[];
+  final lamAlefAt = <int>[];
+  for (final r in runes.reversed) {
+    final f = presentationFormTable[r];
+    // Word ligatures such as U+FDFA contain real spaces: keep them whole.
+    if (f == null ||
+        (f.chars.contains(0x20) &&
+            f.chars.any((c) => c != 0x20 && !_isMark(c)))) {
+      reversed.add(mirrorOf(r));
+      continue;
+    }
+    if (f.chars.length == 2 && f.chars[0] == 0x0644) {
+      lamAlefAt.add(reversed.length);
+    }
+    reversed.addAll(f.chars.where((c) => c != 0x20));
+  }
+  // bidi merges `lam + vowel + alef` into the ligature followed by the vowel;
+  // a non-tanween vowel right after the alef belongs to the lam.
+  for (final at in lamAlefAt.reversed) {
+    final m = at + 2;
+    if (m < reversed.length && _isMark(reversed[m]) && !_tanween(reversed[m])) {
+      reversed.insert(at + 1, reversed.removeAt(m));
+    }
+  }
   // Runs that bidi laid out left to right are back to front after the
   // whole-word reversal: flip each of them again.
   final logical = <int>[

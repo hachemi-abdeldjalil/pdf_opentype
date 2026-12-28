@@ -84,9 +84,16 @@ class Gpos extends LayoutTable {
     }
   }
 
+  int _depth = 0;
+
   bool _nested(int lookupIndex, GlyphBuffer buf, int pos, int mask) {
-    if (lookupIndex >= lookupCount) return false;
-    return _applyAt(lookup(lookupIndex), buf, pos) >= 0;
+    if (lookupIndex >= lookupCount || _depth >= 64) return false;
+    _depth++;
+    try {
+      return _applyAt(lookup(lookupIndex), buf, pos) >= 0;
+    } finally {
+      _depth--;
+    }
   }
 
   static void _applyValue(GlyphInfo g, ValueRecord v) {

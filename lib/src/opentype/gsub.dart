@@ -14,7 +14,7 @@ class Gsub extends LayoutTable {
   void applyLookup(int index, GlyphBuffer buf, {int mask = maskAll}) {
     final lookup = this.lookup(index);
     var i = 0;
-    while (i < buf.glyphs.length) {
+    while (i < buf.glyphs.length && buf.glyphs.length <= buf.maxLen) {
       final g = buf.glyphs[i];
       if (g.mask & mask != 0 && !buf.skips(g, lookup)) {
         final before = buf.glyphs.length;
@@ -95,9 +95,17 @@ class Gsub extends LayoutTable {
     }
   }
 
+  int _depth = 0;
+
   bool _nested(int lookupIndex, GlyphBuffer buf, int pos, int mask) {
-    if (lookupIndex >= lookupCount) return false;
-    return _applyAt(lookup(lookupIndex), buf, pos, mask);
+    // HB_MAX_NESTING_LEVEL guards against lookups that recurse into themselves.
+    if (lookupIndex >= lookupCount || _depth >= 64) return false;
+    _depth++;
+    try {
+      return _applyAt(lookup(lookupIndex), buf, pos, mask);
+    } finally {
+      _depth--;
+    }
   }
 
   bool _applyLigature(

@@ -72,4 +72,11 @@ void main() {
     expect(() => OpenTypeFont.parse(ByteData(4)),
         throwsA(isA<UnsupportedFontError>()));
   });
+
+  test('brackets are mirrored in right-to-left runs', () {
+    final font = OpenTypeFont.parse(loadFont('Amiri-Regular.ttf'));
+    final gs = font.shape('(سلام)').glyphs;
+    expect(gs.first.gid, font.cmap.glyphFor(0x28));
+    expect(gs.last.gid, font.cmap.glyphFor(0x29));
+  });
 }

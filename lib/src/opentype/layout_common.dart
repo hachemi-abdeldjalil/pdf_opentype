@@ -172,7 +172,13 @@ abstract class LayoutTable {
   }
 
   /// Whether the script list has [tag].
-  bool hasScript(String tag) => _scriptOffset(tag) != null;
+  bool hasScript(String tag) {
+    try {
+      return _scriptOffset(tag) != null;
+    } on RangeError {
+      return false;
+    }
+  }
 
   /// Lookup indices of [feature] for [script] and [language], ascending;
   /// falls back to `DFLT` and the default language system. Empty when absent.
@@ -180,6 +186,14 @@ abstract class LayoutTable {
       {required String script,
       required String language,
       required String feature}) {
+    try {
+      return _lookupIndices(script, language, feature);
+    } on RangeError {
+      return const [];
+    }
+  }
+
+  List<int> _lookupIndices(String script, String language, String feature) {
     final scriptOffset = _scriptOffset(script) ?? _scriptOffset('DFLT');
     if (scriptOffset == null) return const [];
     int? langSys;

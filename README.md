@@ -45,8 +45,9 @@ Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
 - Kerning and cursive attachment.
 - Persian, Urdu, Kurdish, Pashto and the other languages of the Arabic
   script, whose extra letters have no presentation forms at all.
-- Real text: the glyphs map back to Unicode through the ToUnicode table, so
-  copy, search and screen readers work on the output.
+- Real text: every word is wrapped in an `ActualText` span carrying its
+  logical Unicode, so copy, search and screen readers get the text back
+  whatever glyphs the font chose for it.
 - Web and Wasm: the shaper is plain Dart over `ByteData`.
 
 ## Limits
@@ -64,9 +65,17 @@ Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
   `ShapedFont` cancels it after zero-width diacritics to keep them on their
   base. Spacing between letters still applies.
 - A few words crash inside `pdf`'s own bidi step before any font is
-  consulted (dart_pdf issue 1920, for example `أُغلق في` with
-  `textDirection: rtl`). `ShapedFont` shapes Arabic correctly under
-  `textDirection: ltr` as well, which avoids that step.
+  consulted (dart_pdf issue 1920, for example `أُغلق` with
+  `textDirection: rtl`). `ShapedFont` shapes a word given in logical order
+  correctly too, so `textDirection: ltr` avoids the crash for a single
+  word; for a sentence `pdf` would then lay the words out left to right.
+- A word made only of letters that have no Unicode presentation form (for
+  example Pashto `ګډ`) reaches the font from `pdf`'s rtl step reversed and
+  with nothing to tell it so; it is drawn reversed. Words that mix such
+  letters with ordinary Arabic letters are fine.
+- Brackets and quotes are mirrored for right-to-left runs from a short
+  built-in table (`() [] {} <> «» ‹› ‘’ “”`), not the full Unicode
+  mirroring list.
 
 ## How it compares with pdf_text_shaper
 
@@ -97,8 +106,10 @@ advances and offsets in font units.
 The parity suite compares every glyph, advance and offset with
 `hb-shape` 15.2.0 on seven fonts (Noto Naskh Arabic, Noto Sans Arabic,
 Noto Kufi Arabic, Amiri, Cairo, Tajawal, IBM Plex Sans Arabic) over 1239
-fixtures. All seven fonts match exactly; the Amiri allowlist for tolerated
-differences is empty.
+fixtures of running text. On that corpus all seven fonts match exactly and
+the Amiri allowlist for tolerated differences is empty. Outside it, known
+differences are the order of hamza marks (U+0654/U+0655) relative to vowels
+and decomposed Latin accents, which are not composed.
 
 ## Contributing
 

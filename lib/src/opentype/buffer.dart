@@ -68,6 +68,9 @@ class GlyphBuffer {
   /// Whether lookups skip default-ignorable glyphs (true while GPOS runs).
   bool skipIgnorables = false;
 
+  /// Lookups stop applying once the buffer grows past this many glyphs.
+  int maxLen = 1 << 20;
+
   int _classOf(int gid) => font.gdef?.glyphClass(gid) ?? 0;
 
   /// Whether [lookup] skips [g] because of its flag.

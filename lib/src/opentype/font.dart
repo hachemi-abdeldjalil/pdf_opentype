@@ -49,7 +49,11 @@ class OpenTypeFont {
       if (rec + 16 > r.length) {
         throw UnsupportedFontError('Truncated table directory');
       }
-      tables[r.tag(rec)] = (offset: r.u32(rec + 8), length: r.u32(rec + 12));
+      final offset = r.u32(rec + 8), length = r.u32(rec + 12);
+      if (offset + length > r.length) {
+        throw UnsupportedFontError('Truncated font file');
+      }
+      tables[r.tag(rec)] = (offset: offset, length: length);
     }
     final head = tables['head'], maxp = tables['maxp'], hhea = tables['hhea'];
     final cmap = tables['cmap'], hmtx = tables['hmtx'];
@@ -64,20 +68,33 @@ class OpenTypeFont {
       throw UnsupportedFontError(
           'CFF outlines are not supported yet; use a TrueType (.ttf) font');
     }
-    final font = OpenTypeFont._(
-      r,
-      tables,
-      r.u16(head.offset + 18),
-      r.u16(maxp.offset + 4),
-      Cmap.parse(r, cmap.offset),
-      Hmtx(r, hmtx.offset, r.u16(hhea.offset + 34)),
-    );
-    final gdef = tables['GDEF'];
-    if (gdef != null) font.gdef = Gdef(r, gdef.offset);
-    final gsub = tables['GSUB'];
-    if (gsub != null) font.gsub = Gsub(r, gsub.offset);
-    final gpos = tables['GPOS'];
-    if (gpos != null) font.gpos = Gpos(r, gpos.offset);
+    final OpenTypeFont font;
+    try {
+      font = OpenTypeFont._(
+        r,
+        tables,
+        r.u16(head.offset + 18),
+        r.u16(maxp.offset + 4),
+        Cmap.parse(r, cmap.offset),
+        Hmtx(r, hmtx.offset, r.u16(hhea.offset + 34)),
+      );
+    } on RangeError {
+      throw UnsupportedFontError('Truncated or damaged font file');
+    }
+    // A damaged layout table is treated as absent, like HarfBuzz's sanitizer.
+    T? layout<T>(String tag, T Function(int offset) parse) {
+      final t = tables[tag];
+      if (t == null) return null;
+      try {
+        return parse(t.offset);
+      } on RangeError {
+        return null;
+      }
+    }
+
+    font.gdef = layout('GDEF', (o) => Gdef(r, o));
+    font.gsub = layout('GSUB', (o) => Gsub(r, o));
+    font.gpos = layout('GPOS', (o) => Gpos(r, o));
     return font;
   }
 

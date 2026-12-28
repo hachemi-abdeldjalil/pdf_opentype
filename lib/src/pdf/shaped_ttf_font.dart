@@ -30,26 +30,29 @@ class ShapedTtfFont extends PdfTtfFont {
   final OpenTypeFont openType;
 
   late final SyntheticCmap _synthetic;
-  final _cache = <String, List<ShapedGlyph>>{};
+  final _cache = <String, ({List<ShapedGlyph> glyphs, List<int> logical})>{};
   static const _cacheSize = 512;
 
   /// Glyphs of [text] in visual order, from an LRU cache.
-  List<ShapedGlyph> shaped(String text) {
+  List<ShapedGlyph> shaped(String text) => _entry(text).glyphs;
+
+  ({List<ShapedGlyph> glyphs, List<int> logical}) _entry(String text) {
     final hit = _cache.remove(text);
     if (hit != null) return _cache[text] = hit;
-    final glyphs = _shape(text);
-    _cache[text] = glyphs;
+    final w = normalizePdfWord(text);
+    final entry = (glyphs: _shape(w), logical: w.logical);
+    _cache[text] = entry;
     if (_cache.length > _cacheSize) _cache.remove(_cache.keys.first);
-    return glyphs;
+    return entry;
   }
 
-  List<ShapedGlyph> _shape(String text) {
-    final logical = normalizePdfWord(text).logical;
-    if (!logical.any((c) => scriptOf(c) == Script.arabic)) {
-      return shapeCodePoints(openType, logical, script: Script.other).glyphs;
+  List<ShapedGlyph> _shape(PdfWord w) {
+    if (!w.fromVisual && !w.logical.any(isArabicLetter)) {
+      // Numbers, Latin and punctuation: pdf already put them in drawing order.
+      return shapeCodePoints(openType, w.logical, script: Script.other).glyphs;
     }
     // Number and Latin runs keep their reading order inside the RTL word.
-    final runs = splitRuns(logical).reversed;
+    final runs = splitRuns(w.logical).reversed;
     return [
       for (final run in runs)
         ...shapeCodePoints(openType, run.chars,
@@ -132,7 +135,8 @@ class ShapedTtfFont extends PdfTtfFont {
   @override
   void putText(Object stream, String text) {
     final s = stream as dynamic;
-    final glyphs = shaped(text);
+    final entry = _entry(text);
+    final glyphs = entry.glyphs;
     final upem = unitsPerEm.toDouble();
     final needsState = glyphs.any((g) => g.yOffset != 0 || g.xAdvance == 0);
     TextState state = const TextState(fontSize: 0, charSpacing: 0, rise: 0);
@@ -140,7 +144,15 @@ class ShapedTtfFont extends PdfTtfFont {
       final Uint8List out = s.output();
       state = readTextState(out.sublist(math.max(0, out.length - 200)));
     }
-    final buf = StringBuffer();
+    // ActualText carries the logical word, so copy and search give the
+    // text whatever glyph the font chose for it.
+    final buf = StringBuffer(']TJ /Span <</ActualText <FEFF');
+    for (final cp in entry.logical) {
+      for (final u in String.fromCharCode(cp).codeUnits) {
+        buf.write(u.toRadixString(16).toUpperCase().padLeft(4, '0'));
+      }
+    }
+    buf.write('>>> BDC [');
     var open = false;
     void number(double v) {
       if (open) {
@@ -180,6 +192,7 @@ class ShapedTtfFont extends PdfTtfFont {
       }
     }
     if (open) buf.write('>');
+    buf.write(']TJ EMC [');
     s.putBytes(latin1.encode(buf.toString()));
   }
 }

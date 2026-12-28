@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import '../opentype/buffer.dart';
 import '../opentype/font.dart';
 import '../opentype/gpos.dart';
+import 'mirror.dart';
 import 'fallback.dart';
 import 'joining.dart';
 import 'normalize.dart';
@@ -29,7 +32,8 @@ ShapeResult shapeCodePoints(OpenTypeFont font, List<int> codePoints,
       .map(scriptOf)
       .firstWhere((s) => s != Script.common, orElse: () => Script.other);
   final rtl = script == Script.arabic;
-  final cps = normalizeArabic(codePoints, font.cmap);
+  final cps = normalizeArabic(
+      rtl ? codePoints.map(mirrorOf).toList() : codePoints, font.cmap);
   final forms =
       rtl ? arabicForms(cps) : List.filled(cps.length, ArabicForm.none);
 
@@ -37,7 +41,10 @@ ShapeResult shapeCodePoints(OpenTypeFont font, List<int> codePoints,
     for (var i = 0; i < cps.length; i++)
       GlyphInfo(font.cmap.glyphFor(cps[i]), i, mask: 1 << forms[i].index)
         ..ignorable = _isDefaultIgnorable(cps[i]),
-  ]);
+  ])
+    // HarfBuzz's HB_BUFFER_MAX_LEN: a damaged font cannot grow the buffer
+    // without bound.
+    ..maxLen = math.max(cps.length * 64, 16384);
   if (font.gdef == null) {
     // No GDEF: classify marks from Unicode like HarfBuzz does.
     for (final g in buf.glyphs) {
@@ -65,7 +72,12 @@ ShapeResult shapeCodePoints(OpenTypeFont font, List<int> codePoints,
         }
       }
       for (final i in masks.keys.toList()..sort()) {
-        gsub.applyLookup(i, buf, mask: masks[i]!);
+        try {
+          gsub.applyLookup(i, buf, mask: masks[i]!);
+        } on RangeError {
+          // Damaged lookup: skip it, as HarfBuzz's sanitizer would.
+        }
+        if (buf.glyphs.length > buf.maxLen) break;
       }
     }
   }
@@ -83,7 +95,11 @@ ShapeResult shapeCodePoints(OpenTypeFont font, List<int> codePoints,
           script: scriptTag, language: languageTag, feature: feature));
     }
     for (final i in lookups.toList()..sort()) {
-      gpos.applyLookup(i, buf);
+      try {
+        gpos.applyLookup(i, buf);
+      } on RangeError {
+        // Damaged lookup: skip it.
+      }
     }
     buf.skipIgnorables = false;
   }
