@@ -4,7 +4,7 @@ description: >-
   and Urdu letter forms, ligatures and diacritics with any TrueType font, on
   every platform including web.
 version: 0.1.0
-repository: https://github.com/synapexa/pdf_opentype
+repository: https://github.com/hachemi-abdeldjalil/pdf_opentype
 topics:
   - pdf
   - arabic
