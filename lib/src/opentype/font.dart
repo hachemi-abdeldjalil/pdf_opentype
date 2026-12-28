@@ -1,0 +1,87 @@
+import 'dart:typed_data';
+
+import 'cmap.dart';
+import 'hmtx.dart';
+import 'reader.dart';
+
+/// Thrown when a font file cannot be used by this package.
+class UnsupportedFontError extends Error {
+  /// Creates the error with a human-readable [message].
+  UnsupportedFontError(this.message);
+
+  /// Why the font was refused.
+  final String message;
+
+  @override
+  String toString() => 'UnsupportedFontError: $message';
+}
+
+/// A parsed TrueType font with its OpenType layout tables.
+class OpenTypeFont {
+  OpenTypeFont._(this.reader, this.tables, this.unitsPerEm, this.numGlyphs,
+      this.cmap, this.hmtx);
+
+  /// Parses [data]; TrueType outlines only.
+  factory OpenTypeFont.parse(ByteData data) {
+    final r = FontReader(data);
+    if (r.length < 12) {
+      throw UnsupportedFontError('Not a font file');
+    }
+    final version = r.u32(0);
+    if (r.tag(0) == 'OTTO') {
+      throw UnsupportedFontError(
+          'CFF outlines are not supported yet; use a TrueType (.ttf) font');
+    }
+    if (version != 0x00010000 && r.tag(0) != 'true') {
+      throw UnsupportedFontError(
+          'Not a TrueType font (sfnt version ${version.toRadixString(16)})');
+    }
+    final numTables = r.u16(4);
+    final tables = <String, ({int offset, int length})>{};
+    for (var i = 0; i < numTables; i++) {
+      final rec = 12 + i * 16;
+      if (rec + 16 > r.length)
+        throw UnsupportedFontError('Truncated table directory');
+      tables[r.tag(rec)] = (offset: r.u32(rec + 8), length: r.u32(rec + 12));
+    }
+    final head = tables['head'], maxp = tables['maxp'], hhea = tables['hhea'];
+    final cmap = tables['cmap'], hmtx = tables['hmtx'];
+    if (head == null ||
+        maxp == null ||
+        hhea == null ||
+        cmap == null ||
+        hmtx == null) {
+      throw UnsupportedFontError('Missing required table');
+    }
+    if (tables.containsKey('CFF ')) {
+      throw UnsupportedFontError(
+          'CFF outlines are not supported yet; use a TrueType (.ttf) font');
+    }
+    return OpenTypeFont._(
+      r,
+      tables,
+      r.u16(head.offset + 18),
+      r.u16(maxp.offset + 4),
+      Cmap.parse(r, cmap.offset),
+      Hmtx(r, hmtx.offset, r.u16(hhea.offset + 34)),
+    );
+  }
+
+  /// Reader over the whole file.
+  final FontReader reader;
+
+  /// Table directory: tag to absolute offset and length.
+  final Map<String, ({int offset, int length})> tables;
+
+  /// Font units per em.
+  final int unitsPerEm;
+
+  /// Number of glyphs.
+  final int numGlyphs;
+
+  /// Character to glyph mapping.
+  final Cmap cmap;
+
+  /// Horizontal metrics.
+  final Hmtx hmtx;
+}
