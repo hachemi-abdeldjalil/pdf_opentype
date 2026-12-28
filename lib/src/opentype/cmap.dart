@@ -6,6 +6,9 @@ class Cmap {
 
   final Map<int, int> _map;
 
+  /// A mapping built from [map]; mainly for tests.
+  Cmap.fromMap(Map<int, int> map) : _map = Map.of(map);
+
   /// Parses the `cmap` table at [offset], preferring the (3,10), (3,1) and
   /// then (0,*) encodings.
   factory Cmap.parse(FontReader r, int offset) {
