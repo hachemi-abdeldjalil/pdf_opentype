@@ -1,0 +1,22 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      - name: Test against the lowest supported pdf version
+        run: dart pub downgrade && dart test && dart pub upgrade
+      - name: Prove the library compiles to Wasm
+        run: dart compile wasm tool/wasm_check.dart -o /tmp/check.wasm
+      - name: pub.dev score
+        run: dart pub global activate pana && dart pub global run pana --no-warning --exit-code-threshold 0 .
