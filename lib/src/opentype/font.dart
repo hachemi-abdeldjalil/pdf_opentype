@@ -40,8 +40,9 @@ class OpenTypeFont {
     final tables = <String, ({int offset, int length})>{};
     for (var i = 0; i < numTables; i++) {
       final rec = 12 + i * 16;
-      if (rec + 16 > r.length)
+      if (rec + 16 > r.length) {
         throw UnsupportedFontError('Truncated table directory');
+      }
       tables[r.tag(rec)] = (offset: r.u32(rec + 8), length: r.u32(rec + 12));
     }
     final head = tables['head'], maxp = tables['maxp'], hhea = tables['hhea'];
