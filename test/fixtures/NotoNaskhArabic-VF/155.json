@@ -1,0 +1,24 @@
+{
+ "font": "NotoNaskhArabic-VF.ttf",
+ "text": "ہے",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 102,
+   "cl": 1,
+   "dx": 0,
+   "dy": 0,
+   "ax": 560,
+   "ay": 0
+  },
+  {
+   "g": 87,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 275,
+   "ay": 0
+  }
+ ]
+}

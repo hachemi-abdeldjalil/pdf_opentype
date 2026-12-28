@@ -1,0 +1,24 @@
+{
+ "font": "Tajawal-Regular.ttf",
+ "text": "گچ",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 0,
+   "cl": 1,
+   "dx": 0,
+   "dy": 0,
+   "ax": 240,
+   "ay": 0
+  },
+  {
+   "g": 0,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 240,
+   "ay": 0
+  }
+ ]
+}

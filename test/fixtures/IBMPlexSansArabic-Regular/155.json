@@ -1,0 +1,24 @@
+{
+ "font": "IBMPlexSansArabic-Regular.ttf",
+ "text": "ہے",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 1045,
+   "cl": 1,
+   "dx": 0,
+   "dy": 0,
+   "ax": 293,
+   "ay": 0
+  },
+  {
+   "g": 950,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 480,
+   "ay": 0
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "font": "IBMPlexSansArabic-Regular.ttf",
+ "text": "ه",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 924,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 448,
+   "ay": 0
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "font": "Cairo-VF.ttf",
+ "text": "لآ",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 466,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 644,
+   "ay": 0
+  }
+ ]
+}

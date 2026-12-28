@@ -1,0 +1,32 @@
+{
+ "font": "IBMPlexSansArabic-Regular.ttf",
+ "text": "کیک",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 887,
+   "cl": 2,
+   "dx": 0,
+   "dy": 0,
+   "ax": 970,
+   "ay": 0
+  },
+  {
+   "g": 342,
+   "cl": 1,
+   "dx": 0,
+   "dy": 0,
+   "ax": 310,
+   "ay": 0
+  },
+  {
+   "g": 857,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 332,
+   "ay": 0
+  }
+ ]
+}

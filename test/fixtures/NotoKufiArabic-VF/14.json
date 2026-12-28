@@ -1,0 +1,16 @@
+{
+ "font": "NotoKufiArabic-VF.ttf",
+ "text": "د",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 27,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 509,
+   "ay": 0
+  }
+ ]
+}

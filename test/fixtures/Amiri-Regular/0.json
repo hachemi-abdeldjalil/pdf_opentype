@@ -1,0 +1,16 @@
+{
+ "font": "Amiri-Regular.ttf",
+ "text": "ء",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 49,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 381,
+   "ay": 0
+  }
+ ]
+}

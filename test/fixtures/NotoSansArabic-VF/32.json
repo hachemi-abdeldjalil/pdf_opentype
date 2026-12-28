@@ -1,0 +1,24 @@
+{
+ "font": "NotoSansArabic-VF.ttf",
+ "text": "ف",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 283,
+   "cl": 0,
+   "dx": 683,
+   "dy": 38,
+   "ax": 0,
+   "ay": 0
+  },
+  {
+   "g": 50,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 983,
+   "ay": 0
+  }
+ ]
+}

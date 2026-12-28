@@ -1,0 +1,24 @@
+{
+ "font": "IBMPlexSansArabic-Regular.ttf",
+ "text": "گچ",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 590,
+   "cl": 1,
+   "dx": 0,
+   "dy": 0,
+   "ax": 642,
+   "ay": 0
+  },
+  {
+   "g": 863,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 332,
+   "ay": 0
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+{
+ "font": "Tajawal-Regular.ttf",
+ "text": "لآ",
+ "direction": "rtl",
+ "hb": "15.2.0",
+ "glyphs": [
+  {
+   "g": 457,
+   "cl": 0,
+   "dx": 0,
+   "dy": 0,
+   "ax": 611,
+   "ay": 0
+  }
+ ]
+}
