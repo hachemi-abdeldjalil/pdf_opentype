@@ -160,7 +160,9 @@ ContextMatch? matchChainContext(FontReader r, int sub, GlyphBuffer buf, int pos,
             buf, pos, lookup, mask, inputCount, (k, g) => input[k - 1] == g);
         if (positions == null) continue;
         if (!_matchBacktrack(
-            buf, pos, lookup, backCount, (k, g) => back[k] == g)) continue;
+            buf, pos, lookup, backCount, (k, g) => back[k] == g)) {
+          continue;
+        }
         if (!_matchLookahead(
             buf, positions.last, lookup, aheadCount, (k, g) => ahead[k] == g)) {
           continue;
@@ -196,7 +198,9 @@ ContextMatch? matchChainContext(FontReader r, int sub, GlyphBuffer buf, int pos,
             (k, g) => inputDef.classOf(g) == input[k - 1]);
         if (positions == null) continue;
         if (!_matchBacktrack(buf, pos, lookup, backCount,
-            (k, g) => backDef.classOf(g) == back[k])) continue;
+            (k, g) => backDef.classOf(g) == back[k])) {
+          continue;
+        }
         if (!_matchLookahead(buf, positions.last, lookup, aheadCount,
             (k, g) => aheadDef.classOf(g) == ahead[k])) {
           continue;
