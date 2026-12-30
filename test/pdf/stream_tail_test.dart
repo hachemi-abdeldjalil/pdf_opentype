@@ -10,13 +10,11 @@ void main() {
     final s = _read('BT /F1 12 Tf 0.5 Tc 100 700 Td [');
     expect(s.fontSize, 12);
     expect(s.charSpacing, 0.5);
-    expect(s.rise, 0);
   });
 
-  test('reads a fractional size and a rise', () {
+  test('reads a fractional size, skipping other operators', () {
     final s = _read('q 1 0 0 1 0 0 cm BT /F2 9.5 Tf 2 Ts 0 0 Td [');
     expect(s.fontSize, 9.5);
-    expect(s.rise, 2);
     expect(s.charSpacing, 0);
   });
 

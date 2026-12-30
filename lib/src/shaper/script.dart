@@ -1,3 +1,4 @@
+import 'mirror.dart';
 import 'unicode_data.dart';
 
 /// Coarse script class used to pick the shaping plan.
@@ -6,7 +7,7 @@ enum Script {
   arabic,
 
   /// Characters that take the script of their neighbours: marks, joiners,
-  /// digits, ASCII punctuation and space.
+  /// digits, space, ASCII and general punctuation, brackets and quotes.
   common,
 
   /// Anything else (Latin and other scripts).
@@ -24,7 +25,9 @@ Script scriptOf(int cp) {
       (cp >= 0x20 && cp <= 0x2F) ||
       (cp >= 0x3A && cp <= 0x40) ||
       (cp >= 0x5B && cp <= 0x60) ||
-      (cp >= 0x7B && cp <= 0x7E)) {
+      (cp >= 0x7B && cp <= 0x7E) ||
+      (cp >= 0x2010 && cp <= 0x205E) ||
+      mirrorOf(cp) != cp) {
     return Script.common;
   }
   if ((cp >= 0x0600 && cp <= 0x06FF) ||

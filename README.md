@@ -18,7 +18,16 @@ Left: `pw.Font.ttf` (`pdf` alone). Right: `ShapedFont.ttf`. Same font
 ```yaml
 dependencies:
   pdf: ^3.11.0
-  pdf_opentype: ^0.1.0
+  pdf_opentype: ^0.1.1
+```
+
+If the build then fails in `package:image` with "The method 'decodeLazy'
+isn't defined", which happens with `pdf` alone on Dart 3.5, add this to your
+app's `pubspec.yaml`:
+
+```yaml
+dependency_overrides:
+  image: ">=4.0.17 <4.8.0"
 ```
 
 ## Migrate
@@ -44,14 +53,19 @@ Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
   fatha, kasra, shadda and friends sit where the designer put them.
 - Kerning and cursive attachment.
 - Persian, Urdu, Kurdish, Pashto and the other languages of the Arabic
-  script, whose extra letters have no presentation forms at all.
-- Real text: every word is wrapped in an `ActualText` span carrying its
-  logical Unicode, so copy, search and screen readers get the text back
-  whatever glyphs the font chose for it.
+  script, including letters that have no presentation forms at all.
+- Real text: each drawn letter maps back to its own Unicode character,
+  whatever glyphs the font chose for it. Checked by copying or extracting
+  Arabic, vowelled and mixed text in Chrome, Poppler and MuPDF, where words
+  come out at least as well as with `pw.Font.ttf`, and by searching in macOS
+  PDFKit. Not checked in Adobe Acrobat.
 - Web and Wasm: the shaper is plain Dart over `ByteData`.
 
 ## Limits
 
+- PDF stores text in drawing order and each reader rebuilds the reading
+  order. Some get a line mixing Arabic with numbers or brackets wrong, with
+  this font as with any other.
 - `ShapedFont` must be the base font of a style. `pdf` hands fallback fonts
   one letter at a time (dart_pdf issue 1743), so a shaped font listed in
   `fontFallback` cannot join anything. Pair it with a font that also covers
@@ -74,7 +88,7 @@ Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
   with nothing to tell it so; it is drawn reversed. Words that mix such
   letters with ordinary Arabic letters are fine.
 - Brackets and quotes are mirrored for right-to-left runs from a short
-  built-in table (`() [] {} <> «» ‹› ‘’ “”`), not the full Unicode
+  built-in table (`() [] {} <> «» ‹›` and a few more), not the full Unicode
   mirroring list.
 
 ## How it compares with pdf_text_shaper

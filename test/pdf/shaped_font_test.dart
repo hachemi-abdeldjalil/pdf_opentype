@@ -5,6 +5,8 @@ import 'package:bidi/bidi.dart' as bidi;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_opentype/pdf_opentype.dart';
+import 'package:pdf_opentype/src/pdf/pdf_word.dart';
+import 'package:pdf_opentype/src/shaper/unicode_data.dart';
 import 'package:test/test.dart';
 
 import '../helpers.dart';
@@ -77,7 +79,7 @@ void main() {
     expect(pdf, contains(RegExp(r'/CIDToGIDMap\s*/Identity')));
     final map = bfchar(pdf);
     // Visual order: final meem, medial seen, initial beh.
-    expect(c.map((x) => map[x]), ['FEE2', 'FEB4', 'FE91']);
+    expect(c.map((x) => map[x]), ['0645', '0633', '0628']);
     final length1 =
         int.parse(RegExp(r'/Length1 (\d+)').firstMatch(pdf)!.group(1)!);
     expect(length1, lessThan(tajawal.lengthInBytes));
@@ -107,16 +109,14 @@ void main() {
         reason: 'digits sit visually left, in reading order');
   });
 
-  test('a diacritic is raised with Ts and the rise is restored', () async {
+  test('placed diacritics stay in one run of text', () async {
     final pdf = await render(pw.Text('بَّ',
         textDirection: pw.TextDirection.rtl, style: style(naskh)));
-    final stream = pdf.substring(pdf.indexOf('BT'), pdf.indexOf('ET'));
-    final rises = RegExp(r'(-?[\d.]+) Ts')
-        .allMatches(stream)
-        .map((m) => double.parse(m.group(1)!))
-        .toList();
-    expect(rises.where((r) => r != 0), isNotEmpty);
-    expect(rises.last, 0);
+    final map = bfchar(pdf);
+    expect(cids(tjArrays(pdf).single).map((c) => map[c]),
+        ['064E', '0651', '0628']);
+    expect(pdf.substring(pdf.indexOf('BT'), pdf.indexOf('ET')),
+        isNot(contains(' Ts')));
   });
 
   test('letter spacing is cancelled after zero-width marks', () async {
@@ -126,8 +126,7 @@ void main() {
     final map = bfchar(pdf);
     final fathaCid = map.entries.firstWhere((e) => e.value == '064E').key;
     final tj = tjArrays(pdf).join(' ');
-    // The fatha may carry its own x offset restore before the cancellation.
-    expect(tj, contains(RegExp('<$fathaCid>' r'(\s*-?[\d.]+)*\s+100(\s|$)')),
+    expect(tj, contains('$fathaCid> 100 '),
         reason: '2 * 1000 / 20 after the fatha');
   });
 
@@ -137,7 +136,7 @@ void main() {
     final c = cids(tjArrays(pdf).single);
     expect(c, hasLength(3));
     expect(c, isNot(contains('0000')));
-    expect(bfchar(pdf).values, contains('FEF2'));
+    expect(bfchar(pdf).values, contains('064A'));
   });
 
   test('diacritics render (dart_pdf issue 1920)', () async {
@@ -146,7 +145,7 @@ void main() {
     // is the documented workaround.
     final pdf = await render(pw.Text('أُغلق في',
         textDirection: pw.TextDirection.ltr, style: style(naskh)));
-    expect(bfchar(pdf).values, containsAll(['064F', 'FE83']));
+    expect(bfchar(pdf).values, containsAll(['064F', '0623']));
     expect(pdf, contains('TJ'));
   });
 
@@ -179,15 +178,15 @@ void main() {
       expect(n.isRuneSupported(0x1AB0), isFalse);
     });
 
-    test('putText wraps the word in ActualText and writes CIDs', () {
+    test('a ligature gives each letter a share of its width', () {
       final s = _FakeStream()..putString('BT /F1 20 Tf 0 0 Td [');
       font.putText(s, 'لا');
-      final out = s.toString().substring('BT /F1 20 Tf 0 0 Td ['.length);
-      expect(
-          out,
-          matches(RegExp(r'^\]TJ /Span <</ActualText <FEFF06440627>>> BDC \['
-              r'(-?[\d.]+ )?<[0-9a-f]{4}>( -?[\d.]+)?\]TJ EMC \[$')));
-      expect(font.unicodeCMap.cmap, contains(0xFEFB));
+      expect(s.toString(), endsWith('[<00010002>'));
+      double width(int cid) =>
+          font.glyphMetrics(font.unicodeCMap.cmap[cid]).advanceWidth;
+      expect(width(1), greaterThan(0));
+      expect(width(1) + width(2),
+          closeTo(font.stringMetrics('لا').advanceWidth, 1e-9));
     });
 
     test('numbers with Arabic separators keep their digit order', () {
@@ -220,6 +219,23 @@ void main() {
       expect(gs.last.gid, a.openType.cmap.glyphFor(0x29));
     });
 
+    test('quotes around an rtl word stay where pdf puts them', () {
+      final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
+      for (final w in ['«عام»', '«عام2026»', '“عام”', '‹عام›', '2026…عام']) {
+        final visual = pdfWords(w).single;
+        final gs = a.shaped(visual);
+        for (final (cp, g) in [
+          (visual.runes.first, gs.first),
+          (visual.runes.last, gs.last)
+        ]) {
+          if (isArabicLetter(presentationFormTable[cp]?.chars.first ?? cp)) {
+            continue;
+          }
+          expect(g.gid, a.openType.cmap.glyphFor(cp), reason: w);
+        }
+      }
+    });
+
     test('the word ligature U+FDFA shapes to its own glyph', () {
       final a = ShapedTtfFont(doc, loadFont('Amiri-Regular.ttf'));
       final gs = a.shaped('ﷺ');
@@ -228,14 +244,10 @@ void main() {
 
     test('two documents do not share registrations', () {
       final other = ShapedTtfFont(PdfDocument(), tajawal);
-      final s1 = _FakeStream()..putString('BT /F1 20 Tf [');
-      final s2 = _FakeStream()..putString('BT /F1 20 Tf [');
-      font.putText(s1, 'بَّ');
-      other.putText(s2, 'سس');
-      bool hasPua(ShapedTtfFont f) => f.font.charToGlyphIndexMap.keys
-          .any((k) => k >= 0xE000 && k <= 0xF8FF);
-      expect(hasPua(font) || font.unicodeCMap.cmap.contains(0x0651), isTrue);
-      expect(other.unicodeCMap.cmap, isNot(contains(0x0651)));
+      font.putText(_FakeStream(), 'بَّ');
+      expect(font.unicodeCMap.cmap, hasLength(4));
+      expect(other.unicodeCMap.cmap, hasLength(1));
+      expect(other.font.glyphOffsets, hasLength(other.font.numGlyphs));
     });
 
     test('CFF fonts are refused', () {

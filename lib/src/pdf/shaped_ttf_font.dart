@@ -9,9 +9,13 @@ import '../shaper/script.dart';
 import '../shaper/shaped_glyph.dart';
 import '../shaper/shaper.dart';
 import '../shaper/unicode_data.dart';
+import 'composed_font.dart';
 import 'pdf_word.dart';
 import 'stream_tail.dart';
-import 'synthetic_cmap.dart';
+
+/// Glyphs drawn for one cluster, and the characters they stand for, both in
+/// visual order.
+typedef _Cluster = ({List<ShapedGlyph> glyphs, List<int> text});
 
 /// A `pdf` TrueType font that shapes text with OpenType layout before
 /// emitting it, as a Type0 / Identity-H font.
@@ -23,41 +27,61 @@ class ShapedTtfFont extends PdfTtfFont {
       throw UnsupportedError(
           'ShapedTtfFont needs the Type0 font path; PdfSettings.simpleTrueTypeFonts must be false');
     }
-    _synthetic = SyntheticCmap(font);
   }
 
   /// The OpenType tables used for shaping.
   final OpenTypeFont openType;
 
-  late final SyntheticCmap _synthetic;
-  final _cache = <String, ({List<ShapedGlyph> glyphs, List<int> logical})>{};
+  ComposedTtf? _font;
+
+  @override
+  ComposedTtf get font => _font ??= ComposedTtf(super.font.bytes);
+
+  // CID by glyph and text; the code point of each CID in readers; glyphs
+  // embedded as they are (the subset writer loses a glyph used twice).
+  final _cids = <String, int>{};
+  final _text = <int>[0];
+  final _direct = <int>{0};
+
+  final _cache = <String, List<_Cluster>>{};
   static const _cacheSize = 512;
 
   /// Glyphs of [text] in visual order, from an LRU cache.
-  List<ShapedGlyph> shaped(String text) => _entry(text).glyphs;
+  List<ShapedGlyph> shaped(String text) =>
+      [for (final c in _clusters(text)) ...c.glyphs];
 
-  ({List<ShapedGlyph> glyphs, List<int> logical}) _entry(String text) {
+  List<_Cluster> _clusters(String text) {
     final hit = _cache.remove(text);
     if (hit != null) return _cache[text] = hit;
-    final w = normalizePdfWord(text);
-    final entry = (glyphs: _shape(w), logical: w.logical);
-    _cache[text] = entry;
+    final entry = _cache[text] = _shape(normalizePdfWord(text));
     if (_cache.length > _cacheSize) _cache.remove(_cache.keys.first);
     return entry;
   }
 
-  List<ShapedGlyph> _shape(PdfWord w) {
+  static List<_Cluster> _byCluster(ShapeResult result) {
+    final out = <_Cluster>[];
+    int? cluster;
+    for (final g in result.glyphs) {
+      if (g.cluster != cluster) out.add((glyphs: [], text: []));
+      cluster = g.cluster;
+      out.last.glyphs.add(g);
+      out.last.text.addAll(result.rtl ? g.sourceChars.reversed : g.sourceChars);
+    }
+    return out;
+  }
+
+  List<_Cluster> _shape(PdfWord w) {
     if (!w.fromVisual && !w.logical.any(isArabicLetter)) {
       // Numbers, Latin and punctuation: pdf already put them in drawing order.
-      return shapeCodePoints(openType, w.logical, script: Script.other).glyphs;
+      return _byCluster(
+          shapeCodePoints(openType, w.logical, script: Script.other));
     }
     // Number and Latin runs keep their reading order inside the RTL word.
     final runs = splitRuns(w.logical).reversed;
     return [
       for (final run in runs)
-        ...shapeCodePoints(openType, run.chars,
-                script: run.ltr ? Script.other : Script.arabic)
-            .glyphs,
+        ..._byCluster(shapeCodePoints(openType, run.chars,
+            script: run.ltr ? Script.other : Script.arabic)),
     ];
   }
 
@@ -111,14 +135,30 @@ class ShapedTtfFont extends PdfTtfFont {
     );
   }
 
-  int _cid(ShapedGlyph g) {
-    final cp = _synthetic.codePointFor(g.gid, g.sourceChars, g.form);
-    var cid = unicodeCMap.cmap.indexOf(cp);
-    if (cid == -1) {
-      cid = unicodeCMap.cmap.length;
-      unicodeCMap.cmap.add(cp);
-    }
-    return cid;
+  /// The CID drawing [parts] and read as [text]. A single part keeps its own
+  /// advance unless [advance] is given.
+  int _cid(List<({int gid, int x, int y})> parts, int text, [int? advance]) =>
+      _cids.putIfAbsent('$parts/$text/$advance', () {
+        final gid = advance == null ? parts.single.gid : null;
+        final glyph = gid != null && _direct.add(gid)
+            ? gid
+            : font.add(parts, advance: advance ?? openType.hmtx.advance(gid!));
+        final cid = _text.length;
+        // Outside Unicode, so it never hides a character of the font.
+        font.charToGlyphIndexMap[0x110000 + cid] = glyph;
+        unicodeCMap.cmap.add(0x110000 + cid);
+        _text.add(text);
+        return cid;
+      });
+
+  @override
+  void prepare() {
+    font.seal();
+    final cmap = unicodeCMap.cmap;
+    cmap.setAll(1, [for (var i = 1; i < cmap.length; i++) 0x110000 + i]);
+    super.prepare();
+    // The subset is built; what is left to write is ToUnicode.
+    cmap.setAll(0, _text);
   }
 
   static String _num(double v) {
@@ -132,67 +172,66 @@ class ShapedTtfFont extends PdfTtfFont {
 
   /// Writes the shaped glyphs of [text] into the open `[ ... ]TJ` array of
   /// [stream] (a `PdfStream`, untyped because `pdf` does not export it).
+  ///
+  /// Every character gets one CID in drawing order, like in any other font,
+  /// so copy and search work wherever they do for `PdfTtfFont`.
   @override
   void putText(Object stream, String text) {
     final s = stream as dynamic;
-    final entry = _entry(text);
-    final glyphs = entry.glyphs;
     final upem = unitsPerEm.toDouble();
-    final needsState = glyphs.any((g) => g.yOffset != 0 || g.xAdvance == 0);
-    TextState state = const TextState(fontSize: 0, charSpacing: 0, rise: 0);
-    if (needsState) {
-      final Uint8List out = s.output();
-      state = readTextState(out.sublist(math.max(0, out.length - 200)));
-    }
-    // ActualText carries the logical word, so copy and search give the
-    // text whatever glyph the font chose for it.
-    final buf = StringBuffer(']TJ /Span <</ActualText <FEFF');
-    for (final cp in entry.logical) {
-      for (final u in String.fromCharCode(cp).codeUnits) {
-        buf.write(u.toRadixString(16).toUpperCase().padLeft(4, '0'));
-      }
-    }
-    buf.write('>>> BDC [');
+    double? spacing;
+    final buf = StringBuffer();
     var open = false;
-    void number(double v) {
-      if (open) {
-        buf.write('>');
-        open = false;
-      }
-      buf.write(' ${_num(v)} ');
-    }
-
     void hex(int cid) {
-      if (!open) {
-        buf.write('<');
-        open = true;
-      }
+      if (!open) buf.write('<');
+      open = true;
       buf.write(cid.toRadixString(16).padLeft(4, '0'));
     }
 
-    for (final g in glyphs) {
-      final cid = _cid(g);
-      final dx = g.xOffset * 1000 / upem;
-      final declared = font.glyphInfoMap[g.gid]?.advanceWidth ?? 0;
-      final advanceDiff = declared * 1000 - g.xAdvance * 1000 / upem;
-      if (dx != 0) number(-dx);
-      if (g.yOffset != 0 && state.fontSize > 0) {
-        if (open) buf.write('>');
-        open = false;
-        final rise = state.rise + g.yOffset * state.fontSize / upem;
-        buf.write(
-            ']TJ ${_num(rise)} Ts [<${cid.toRadixString(16).padLeft(4, '0')}>]TJ ${_num(state.rise)} Ts [');
-      } else {
-        hex(cid);
+    for (final c in _clusters(text)) {
+      final chars = c.text.isEmpty ? const [0x200B] : c.text;
+      final parts = <({int gid, int x, int y})>[];
+      var pen = 0, spaced = 0;
+      for (final g in c.glyphs) {
+        parts.add((gid: g.gid, x: pen + g.xOffset, y: g.yOffset));
+        pen += g.xAdvance;
+        if (g.xAdvance != 0) spaced++;
       }
-      if (dx != 0) number(dx);
-      if (advanceDiff != 0) number(advanceDiff);
-      if (g.xAdvance == 0 && state.charSpacing != 0 && state.fontSize > 0) {
-        number(state.charSpacing * 1000 / state.fontSize);
+      var back = 0.0;
+      if (chars.length == 1 &&
+          parts.length == 1 &&
+          parts[0].x == 0 &&
+          parts[0].y == 0) {
+        hex(_cid(parts, chars[0]));
+        back = (openType.hmtx.advance(parts[0].gid) - pen) * 1000 / upem;
+      } else {
+        // The first CID draws the cluster; empty ones carry the other
+        // characters of a ligature and share its width.
+        final share = pen ~/ chars.length;
+        hex(_cid(parts, chars[0], pen - share * (chars.length - 1)));
+        for (final ch in chars.skip(1)) {
+          hex(_cid(const [], ch, share));
+        }
+      }
+      if (chars.length != spaced) {
+        // pdf's letter spacing follows every CID; keep it to the glyphs that
+        // advance, as stringMetrics counts it.
+        if (spacing == null) {
+          final Uint8List out = s.output();
+          final state =
+              readTextState(out.sublist(math.max(0, out.length - 200)));
+          spacing = state.fontSize > 0
+              ? state.charSpacing * 1000 / state.fontSize
+              : 0;
+        }
+        back += (chars.length - spaced) * spacing;
+      }
+      if (back != 0) {
+        buf.write('> ${_num(back)} ');
+        open = false;
       }
     }
     if (open) buf.write('>');
-    buf.write(']TJ EMC [');
     s.putBytes(latin1.encode(buf.toString()));
   }
 }

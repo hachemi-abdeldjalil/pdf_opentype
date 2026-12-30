@@ -3,6 +3,6 @@ import 'package:test/test.dart';
 
 void main() {
   test('library loads', () {
-    expect(packageVersion, '0.1.0');
+    expect(packageVersion, '0.1.1');
   });
 }

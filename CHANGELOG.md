@@ -1,3 +1,15 @@
+## 0.1.1
+
+- Fixed copied and extracted Arabic coming out with the letters of each word
+  reversed in Chrome, Poppler and MuPDF. PDFs made with 0.1.0 have to be
+  generated again.
+- Letters are now searchable in macOS PDFKit.
+- `ShapedFont.ttf(protect: true)` no longer leaves the text readable in the
+  file.
+- Fixed quotation marks around Arabic (`«»`, `‹›`, curly quotes) pointing
+  inward, and landing on the wrong side of a number.
+- README: a workaround for `package:image` failing to compile on Dart 3.5.
+
 ## 0.1.0
 
 - Arabic-script OpenType shaping in pure Dart: GSUB (letter forms, ligatures,
