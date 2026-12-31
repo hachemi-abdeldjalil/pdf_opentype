@@ -18,7 +18,7 @@ Left: `pw.Font.ttf` (`pdf` alone). Right: `ShapedFont.ttf`. Same font
 ```yaml
 dependencies:
   pdf: ^3.11.0
-  pdf_opentype: ^0.1.1
+  pdf_opentype: ^0.2.0
 ```
 
 If the build then fails in `package:image` with "The method 'decodeLazy'
@@ -44,6 +44,37 @@ final font = ShapedFont.ttf(bytes);
 Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
 `ThemeData.withFont(base: ...)`, and so on.
 
+## Mixed text and paragraphs
+
+`ShapedFont` fixes the letters. The order of the words, the line breaks and the
+fallback fonts are still `pdf`'s, and they go wrong when Arabic is mixed with
+Latin text or numbers. For such text use `ArabicText` in place of `pw.Text`:
+
+```dart
+ArabicText('اشتريت هاتف Samsung Galaxy Ultra جديد', style: style)
+ArabicText('اتصل على ${ArabicText.ltr('+213 555 12 34 56')}', style: style)
+ArabicText.rich(pw.TextSpan(children: [...]), textAlign: pw.TextAlign.justify)
+```
+
+![The same three texts with pw.Text on the left and ArabicText on the right](doc/mixed_text.png)
+
+Left: `pw.Text`. Right: `ArabicText`. Same font (Amiri, as a `ShapedFont`).
+
+- Plain Arabic on one line: `pw.Text` with a `ShapedFont` is enough.
+- Arabic with product names, prices or brackets, text that wraps, or an Arabic
+  font given as a fallback: `ArabicText`.
+
+It takes its direction from `textDirection`, else from a right-to-left page, else
+from the first letter of each paragraph. At least one of its fonts has to be a
+`ShapedFont`.
+
+**Phone numbers, account numbers and formulas need `ArabicText.ltr()`.** In
+right-to-left text the Unicode rules put number groups separated by spaces from
+right to left, which is right for a list and wrong for a phone number. The same
+happens to a price next to Arabic words: `سعر 1 250,50` shows `250,50 1`. Write
+the thousands separator as a no-break space (U+00A0 or U+202F), or use `ltr()`.
+A price or phone number alone in its table cell is fine as it is.
+
 ## What you get
 
 - Letter forms from the font's GSUB table, including contextual forms and
@@ -65,28 +96,37 @@ Use the result anywhere a `pw.Font` goes: `TextStyle(font: ...)`,
 
 - PDF stores text in drawing order and each reader rebuilds the reading
   order. Some get a line mixing Arabic with numbers or brackets wrong, with
-  this font as with any other.
-- `ShapedFont` must be the base font of a style. `pdf` hands fallback fonts
-  one letter at a time (dart_pdf issue 1743), so a shaped font listed in
-  `fontFallback` cannot join anything. Pair it with a font that also covers
-  Latin, or put Latin text in its own `TextSpan` with its own font.
+  this font as with any other. For example, a phone number inside an Arabic
+  line that is shown correctly with `ArabicText.ltr()` is copied from Chrome
+  with its groups reversed; Poppler copies it correctly.
+- With `pw.Text`, `ShapedFont` must be the base font of a style. `pdf` hands
+  fallback fonts one letter at a time (dart_pdf issue 1743), so a shaped font
+  listed in `fontFallback` cannot join anything. Use `ArabicText`, pair it
+  with a font that also covers Latin, or put Latin text in its own `TextSpan`
+  with its own font.
 - TrueType outlines only. `.otf` fonts with CFF outlines are refused with
   `UnsupportedFontError`, as `pdf` cannot embed them either.
-- Arabic script family only in 0.1. Indic and other complex scripts are
+- Arabic script family only for now. Indic and other complex scripts are
   planned; Latin and other simple scripts pass through with their own
   OpenType features applied.
 - Letter spacing: `pdf` adds the spacing after every glyph, so
   `ShapedFont` cancels it after zero-width diacritics to keep them on their
   base. Spacing between letters still applies.
-- A few words crash inside `pdf`'s own bidi step before any font is
-  consulted (dart_pdf issue 1920, for example `أُغلق` with
-  `textDirection: rtl`). `ShapedFont` shapes a word given in logical order
-  correctly too, so `textDirection: ltr` avoids the crash for a single
-  word; for a sentence `pdf` would then lay the words out left to right.
-- A word made only of letters that have no Unicode presentation form (for
-  example Pashto `ګډ`) reaches the font from `pdf`'s rtl step reversed and
-  with nothing to tell it so; it is drawn reversed. Words that mix such
-  letters with ordinary Arabic letters are fine.
+- With `pw.Text`, a few words crash inside `pdf`'s own bidi step before any
+  font is consulted (dart_pdf issue 1920, for example `أُغلق` with
+  `textDirection: rtl`). `ArabicText` does not use that step.
+- With `pw.Text`, a word made only of letters that have no Unicode
+  presentation form (for example Pashto `ګډ`) reaches the font from `pdf`'s
+  rtl step reversed and with nothing to tell it so; it is drawn reversed.
+  Words that mix such letters with ordinary Arabic letters are fine, and so
+  is `ArabicText`.
+- `ArabicText` does not take a `pw.WidgetSpan`. It continues on the next page
+  only as a child of `pw.MultiPage`, or in a `pw.Container` or `pw.Padding`
+  that is one; inside a `pw.Column` or a table row it moves whole, like
+  `pw.Text`. An underline has a small gap where the font changes, and letter
+  spacing is a little wider where the direction changes inside a word. A word
+  with two styles, or too long for its line, contains an invisible joiner
+  (U+200D) that a search may not match.
 - Brackets and quotes are mirrored for right-to-left runs from a short
   built-in table (`() [] {} <> «» ‹›` and a few more), not the full Unicode
   mirroring list.

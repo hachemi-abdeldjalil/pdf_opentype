@@ -15,4 +15,4 @@ export 'src/shaper/shaped_glyph.dart' show ShapedGlyph, ShapeResult;
 export 'src/shaper/shaper.dart' show shapeCodePoints;
 
 /// The version of this package, as published.
-const String packageVersion = '0.1.1';
+const String packageVersion = '0.2.0';

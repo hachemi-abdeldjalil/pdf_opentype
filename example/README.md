@@ -9,5 +9,7 @@ plain `pw.Font.ttf` of the `pdf` package. Run it from the repository root
 dart run example/main.dart
 ```
 
-It writes `example/invoice.pdf`. The image in `doc/before_after.png` is
-page 1 of that file.
+The second page shows three mixed texts with `pw.Text` and with `ArabicText`.
+
+It writes `example/invoice.pdf`. The images `doc/before_after.png` and
+`doc/mixed_text.png` are pages 1 and 2 of that file.

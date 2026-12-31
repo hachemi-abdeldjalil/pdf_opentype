@@ -1,6 +1,6 @@
 # `ArabicText`: a paragraph widget for pdf_opentype 0.2.0
 
-Date: 2026-12-30. Status: approved 2026-12-31. No code written yet.
+Date: 2026-12-30. Status: approved 2026-12-31. Built 2026-12-31.
 
 ## Intent
 
@@ -177,7 +177,10 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
    space separates them. They must share the same `TextStyle` object,
    since `pdf` compares styles by identity. Gaps are real space characters, not spacer widgets, which break
    underlines.
-8. **Stack.** Lines go in a `Column`, with `lineSpacing` between them. The widget
+8. **Stack.** The widget places the lines itself, with `lineSpacing` between them.
+   (Planned as a `Column`; changed while building, because a `Column` drops all
+   its lines in a box shorter than one line, and keeps its page position when the
+   same object is used again.) The widget
    is as wide as the space given if any line wrapped, otherwise as wide as its
    longest line, and never narrower than the minimum width it is given. Table cells
    set that minimum, and short right-aligned cells depend on it. This matches
@@ -260,7 +263,10 @@ Hand-ordered lines were drawn with the published 0.1.1:
 - adjacent spans leave no gap when letter spacing is 0;
 - `محمد` in two colours stays joined with U+200D at the cut, in Amiri and Cairo,
   and comes apart without it;
-- Chrome copies the isolated phone line correctly. Lines that start or end with
+- Chrome copies the isolated phone line with its number groups reversed, although
+  the page shows them correctly: it works out the order again without knowing
+  about the isolate. Poppler copies it correctly. (An earlier version of this
+  line said the opposite; corrected while building.) Lines that start or end with
   Latin can still be copied with the words in another order, a reader limit
   already in the README.
 

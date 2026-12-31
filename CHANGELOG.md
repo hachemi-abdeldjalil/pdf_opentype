@@ -1,3 +1,15 @@
+## 0.2.0
+
+- New `ArabicText` widget, to use in place of `pw.Text` for paragraphs that mix
+  Arabic with Latin text, numbers or brackets:
+  - lines break in reading order, so a product name that wraps is no longer
+    split backwards (dart_pdf issue 1476);
+  - Arabic letters join in a fallback font too (issue 1743);
+  - words that crash `pdf`'s own right-to-left step are drawn (issue 1920);
+  - `ArabicText.ltr()` keeps phone numbers and formulas in order (issue 2001);
+  - long paragraphs continue on the next page of a `pw.MultiPage`.
+- `ShapedFont` is unchanged.
+
 ## 0.1.1
 
 - Fixed copied and extracted Arabic coming out with the letters of each word

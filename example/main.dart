@@ -1,6 +1,7 @@
 // Renders the same Arabic invoice twice on one page: the right column with
 // `ShapedFont.ttf` (this package), the left with `pw.Font.ttf` (plain pdf),
-// so example/invoice.pdf is its own before/after.
+// so example/invoice.pdf is its own before/after. The second page does the same
+// for `ArabicText` and `pw.Text`, both with `ShapedFont`.
 //
 // Run from the repository root: dart run example/main.dart
 import 'dart:io';
@@ -35,6 +36,16 @@ Future<void> main() async {
           ],
         ),
       ],
+    ),
+  );
+  final amiri = ShapedFont.ttf(File('test/fonts/Amiri-Regular.ttf')
+      .readAsBytesSync()
+      .buffer
+      .asByteData());
+  doc.addPage(
+    pw.Page(
+      pageFormat: const PdfPageFormat(440, 215, marginAll: 20),
+      build: (context) => mixedText(amiri, latin),
     ),
   );
   File('example/invoice.pdf').writeAsBytesSync(await doc.save());
@@ -116,6 +127,47 @@ pw.Widget invoice(String caption, pw.Font font, pw.Font latin) {
           style: pw.TextStyle(font: font, fontSize: 16)),
       pw.SizedBox(height: 6),
       pw.Text('الأسعار بالدينار الجزائري، تشمل جميع الرسوم.', style: small),
+    ],
+  );
+}
+
+/// The same three texts with `pw.Text` on the left and [ArabicText] on the
+/// right.
+pw.Widget mixedText(pw.Font font, pw.Font latin) {
+  final style = pw.TextStyle(font: font, fontSize: 16);
+  const phone = '+213 555 12 34 56';
+
+  pw.Widget column(String caption, List<pw.Widget> texts) => pw.SizedBox(
+        width: 190,
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Text(caption,
+                style: pw.TextStyle(
+                    font: latin, fontSize: 9, color: PdfColors.grey600)),
+            for (final text in texts)
+              pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 8), child: text),
+          ],
+        ),
+      );
+  pw.Widget plain(String s) =>
+      pw.Text(s, style: style, textDirection: pw.TextDirection.rtl);
+
+  return pw.Row(
+    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      column('pw.Text', [
+        plain('اشتريت هاتف Samsung Galaxy Ultra جديد'),
+        plain('اتصل على $phone'),
+        plain('سعر:100 (نص)'),
+      ]),
+      column('ArabicText', [
+        ArabicText('اشتريت هاتف Samsung Galaxy Ultra جديد', style: style),
+        ArabicText('اتصل على ${ArabicText.ltr(phone)}', style: style),
+        ArabicText('سعر:100 (نص)', style: style),
+      ]),
     ],
   );
 }

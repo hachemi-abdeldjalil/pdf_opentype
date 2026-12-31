@@ -3,7 +3,7 @@ description: >-
   OpenType shaping for the pdf package in pure Dart: correct Arabic, Persian
   and Urdu letter forms, ligatures and diacritics with any TrueType font, on
   every platform including web.
-version: 0.1.1
+version: 0.2.0
 repository: https://github.com/hachemi-abdeldjalil/pdf_opentype
 topics:
   - pdf
