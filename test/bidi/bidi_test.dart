@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:pdf_opentype/src/bidi/bidi.dart';
 import 'package:pdf_opentype/src/bidi/bidi_data.dart';
@@ -55,6 +56,32 @@ void main() {
     final p = resolveLevels(c, rtl: true);
     expect(p.levels, [2, 2, 2, 2, 2]);
     expect(lineLevels(c, p, 0, 3), [2, 2, 1]);
+  });
+
+  test('a separator inside the paragraph is white space', () {
+    // Legacy line ends (\r, U+2029) can reach us inside an isolate.
+    for (final separator in ['\r', '\u2029']) {
+      final c = _cps('\u2067a$separator\u2069');
+      expect(resolveLevels(c).levels, [0, 2, 1, 0]);
+    }
+  });
+
+  test('random input never throws and keeps every character', () {
+    const alphabet = [
+      0x61, 0x627, 0x31, 0x661, 0x28, 0x29, 0x20, 0x09, 0x0D, 0x2C, 0x25, //
+      0x200D, 0x64E, 0x2066, 0x2067, 0x2068, 0x2069, 0x202A, 0x202B, 0x202C,
+      0x202D, 0x202E, 0x2029, 0x2329, 0x3009,
+    ];
+    final random = Random(1);
+    for (var k = 0; k < 20000; k++) {
+      final c = [
+        for (var i = random.nextInt(k % 50 == 0 ? 300 : 20); i > 0; i--)
+          alphabet[random.nextInt(alphabet.length)],
+      ];
+      final p = resolveLevels(c);
+      final order = visualOrder(lineLevels(c, p, 0, c.length));
+      expect(order.toSet().length, p.levels.where((l) => l >= 0).length);
+    }
   });
 
   test('empty paragraph', () {

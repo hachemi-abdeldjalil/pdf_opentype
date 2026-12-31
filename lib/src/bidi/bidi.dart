@@ -82,7 +82,7 @@ enum BidiClass {
 
   /// NI in the rules: neutrals and isolate controls.
   bool get _isNeutral =>
-      this == B || this == S || this == WS || this == ON || _isIsolateControl;
+      this == S || this == WS || this == ON || _isIsolateControl;
 
   bool get _isIsolateControl => _startsIsolate || this == PDI;
 }
@@ -111,7 +111,15 @@ const _maxDepth = 125;
 /// character decides, and left-to-right is the default.
 BidiLevels resolveLevels(List<int> codePoints, {bool? rtl}) {
   final n = codePoints.length;
-  final original = [for (final cp in codePoints) bidiClassOf(cp)];
+  // The input is one paragraph, so a paragraph separator (\r, U+2029) in it is
+  // white space. At the end, rule L1 gives both the same level.
+  final original = [
+    for (final cp in codePoints)
+      switch (bidiClassOf(cp)) {
+        BidiClass.B => BidiClass.WS,
+        final c => c,
+      },
+  ];
 
   // BD9: matching isolate initiators and PDIs; n means no match.
   final matchingPdi = List<int>.filled(n, n);
@@ -206,8 +214,6 @@ BidiLevels resolveLevels(List<int> codePoints, {bool? rtl}) {
         }
       case BidiClass.BN:
         levels[i] = -1; // X9
-      case BidiClass.B:
-        levels[i] = paragraph;
       default:
         assign(i);
     }
@@ -402,9 +408,9 @@ List<int> lineLevels(List<int> codePoints, BidiLevels p, int start, int end) {
   for (var i = levels.length - 1; i >= 0; i--) {
     if (levels[i] < 0) continue;
     final c = bidiClassOf(codePoints[start + i]);
-    if (c == BidiClass.B || c == BidiClass.S) {
+    if (c == BidiClass.S) {
       trailing = true;
-    } else if (c != BidiClass.WS && !c._isIsolateControl) {
+    } else if (c != BidiClass.WS && c != BidiClass.B && !c._isIsolateControl) {
       trailing = false;
     }
     if (trailing) levels[i] = p.paragraph;
