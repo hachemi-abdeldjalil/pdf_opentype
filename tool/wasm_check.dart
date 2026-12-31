@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:pdf_opentype/pdf_opentype.dart';
 
 void main() {
-  print(packageVersion);
+  print('$packageVersion ${ArabicText.ltr('1 2')}');
   try {
     OpenTypeFont.parse(ByteData(12));
   } on UnsupportedFontError catch (e) {
