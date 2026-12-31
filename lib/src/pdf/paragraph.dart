@@ -53,6 +53,7 @@ class SourceText {
 /// Throws an [UnsupportedError] on a `pw.WidgetSpan`.
 List<SourceText> collectText(pw.InlineSpan root, pw.TextStyle base) {
   final paragraphs = [SourceText(base)];
+  var afterLamAlef = false;
   root.visitChildren((span, style, annotation) {
     if (span is! pw.TextSpan) {
       throw UnsupportedError(
@@ -74,6 +75,17 @@ List<SourceText> collectText(pw.InlineSpan root, pw.TextStyle base) {
       final letters = isWordLigature(cp)
           ? null
           : presentationFormTable[cp]?.chars.where((c) => c != 0x20);
+      if (afterLamAlef &&
+          joiningTypeOf(cp) == JoiningType.T &&
+          !(cp >= 0x064B && cp <= 0x064D)) {
+        // Reshapers write `lam + vowel + alef` as the ligature and the vowel.
+        // As in normalizePdfWord, any vowel but a tanween is the lam's.
+        chars.insert(chars.length - 1, cp);
+        spans.add(spans.last);
+        afterLamAlef = false;
+        continue;
+      }
+      afterLamAlef = letters?.length == 2 && letters!.first == 0x0644;
       for (final c in letters ?? [cp]) {
         chars.add(c);
         spans.add(_attaches(c) && spans.isNotEmpty ? spans.last : source);
@@ -93,8 +105,10 @@ class FontPicker {
   FontPicker(this._context, List<SourceText> text, pw.TextStyle base) {
     final styles = Set<pw.TextStyle>.identity()
       ..addAll([
-        for (final t in text)
+        for (final t in text) ...[
+          t.style,
           for (final span in t.spans) span.style,
+        ],
         base,
       ]);
     _shaped = styles
@@ -245,6 +259,9 @@ class ParagraphLine {
     return spans;
   }
 
+  /// Whether [toSpan] can widen the line.
+  bool get hasSpaces => pieces.any((p) => p._spaceUnit > 0);
+
   /// Width of [toSpan] in a `pw.RichText`.
   late final double width = [
     for (final piece in pieces) piece._width,
@@ -338,6 +355,9 @@ class _Paragraph {
     _rtl = rtl ?? levels.paragraph.isOdd;
     _levels = lineLevels(_chars, levels, 0, _chars.length);
     for (var i = 0; i < _chars.length; i++) {
+      // Rule I1 still raises Arabic-Indic digits above a left-to-right text and
+      // reverses their groups: '٠٥٥٥ ١٢' would become '١٢ ٠٥٥٥'.
+      if (!hasRtl && _levels[i] > 0) _levels[i] = 0;
       if (_chars[i] == _zwnj || _chars[i] == _zwj) {
         _levels[i] =
             i == 0 || _levels[i - 1] < 0 ? levels.paragraph : _levels[i - 1];

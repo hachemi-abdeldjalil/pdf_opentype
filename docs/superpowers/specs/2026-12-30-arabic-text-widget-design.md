@@ -130,7 +130,9 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
    paragraph with no right-to-left letter is ordered left to right, whatever its
    direction; the direction then only sets the alignment. `pw.Text` does this
    today, and without it a cell holding only `1 250,50 DA` in a right-to-left
-   document would become `DA 250,50 1`.
+   document would become `DA 250,50 1`. This holds for Arabic-Indic digits too,
+   whose groups the Unicode rules would reverse even in left-to-right text, and
+   `ltr()` adds an override for them (both added after the review).
 3. **Runs.** Cut the text where the level, style or font changes. Also cut:
    - at every whitespace character, no-break spaces included, because `pdf`
      splits there itself and places the pieces left to right;

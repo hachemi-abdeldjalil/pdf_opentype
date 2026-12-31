@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../bidi/bidi.dart';
 import 'paragraph.dart';
 
 /// A paragraph that keeps the right word order, line breaks and fonts when
@@ -61,7 +62,16 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
   /// ```dart
   /// ArabicText('اتصل على ${ArabicText.ltr('+213 555 12 34 56')}')
   /// ```
-  static String ltr(String text) => '\u2066$text\u2069';
+  ///
+  /// Arabic words inside [text] still read from right to left.
+  static String ltr(String text) {
+    // An isolate alone still reverses groups of Arabic-Indic digits, so force
+    // the order, unless there are words in it that run right to left.
+    final hasRtl = text.runes
+        .map(bidiClassOf)
+        .any((c) => c == BidiClass.AL || c == BidiClass.R);
+    return hasRtl ? '\u2066$text\u2069' : '\u2066\u202D$text\u202C\u2069';
+  }
 
   final _shown = _ShownLines();
 
@@ -108,7 +118,7 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
   }
 
   bool _isJustified(ParagraphLine line) =>
-      line.wrapped && _align == pw.TextAlign.justify;
+      line.wrapped && line.hasSpaces && _align == pw.TextAlign.justify;
 
   double _heightOf(int line) =>
       _texts[line]?.box!.height ?? _lines[line].emptyHeight;
@@ -123,7 +133,7 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
         !identical(_document, context.document)) {
       _build(context, constraints.maxWidth);
     }
-    final splits = _shown.startLayout();
+    final splits = _shown.startLayout(constraints.hasBoundedHeight);
     var height = 0.0, end = _shown.first;
     while (end < _lines.length) {
       final next = height + _heightOf(end);
@@ -136,6 +146,10 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
       }
       height = next + _lines[end].lineSpacing;
       end++;
+    }
+    if (splits && _shown.stuck && end == _shown.first && end < _lines.length) {
+      throw Exception("ArabicText won't fit into the page: a line is "
+          '${_heightOf(end)} high and the page has ${constraints.maxHeight}.');
     }
     _shown.endLayout(end);
 
@@ -171,43 +185,60 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
   @override
   bool get canSpan => true;
 
+  // As in `pw.Column` and `pw.Table`: `pw.MultiPage` finds the end itself, and
+  // would give our position to the next widget if this said there is no more.
   @override
-  bool get hasMoreWidgets => _shown.end < _lines.length;
+  bool get hasMoreWidgets => true;
 
   @override
   pw.WidgetContext saveContext() => _shown;
 
   @override
   // ignore: library_private_types_in_public_api
-  void restoreContext(_ShownLines context) =>
-      _shown.apply(_ShownLines()..first = context.end);
+  void restoreContext(_ShownLines context) => _shown.continueAfter(context);
 }
 
 /// The lines on the current page.
 ///
-/// `pw.MultiPage` always saves or restores this before a layout; every other
-/// parent just lays out. That tells apart a page to fill, a box that may be
-/// too small, and a new use of a widget that was split before.
+/// A page to fill, a box that may be too small and a new use of a widget that
+/// was split before all look alike in [ArabicText.layout]. They are told apart
+/// by what happens around it: `pw.MultiPage` saves or restores this before a
+/// layout, or, inside a `pw.StatelessWidget` that has just been built, first
+/// lays out without a height and then with the height that is left.
 class _ShownLines extends pw.WidgetContext {
   int first = 0;
   int end = 0;
 
+  /// The page before had no room for a line, so the page being filled now is a
+  /// whole one. Ends with that page: they are all laid out again to be painted.
+  bool stuck = false;
+
   var _positioned = false;
   var _justLaidOut = false;
+  var _hadHeight = false;
 
   /// Whether the next layout fills a page. If not, it starts at line 0.
-  bool startLayout() {
-    if (!_positioned) first = 0;
-    return _positioned;
+  bool startLayout(bool hasHeight) {
+    final fillsPage = _positioned || _justLaidOut && !_hadHeight && hasHeight;
+    if (!fillsPage) first = 0;
+    _hadHeight = hasHeight;
+    return fillsPage && hasHeight;
   }
 
   void endLayout(int end) {
     this.end = end;
+    if (_hadHeight) stuck = false;
     _positioned = false;
     _justLaidOut = true;
   }
 
-  void endPaint() => _positioned = _justLaidOut = false;
+  void endPaint() => _positioned = _justLaidOut = stuck = false;
+
+  void continueAfter(_ShownLines page) {
+    stuck = page.end == page.first;
+    first = end = page.end;
+    _positioned = true;
+  }
 
   @override
   void apply(_ShownLines other) {
@@ -218,7 +249,9 @@ class _ShownLines extends pw.WidgetContext {
 
   @override
   pw.WidgetContext clone() {
-    if (!_justLaidOut && !_positioned) {
+    if (_justLaidOut) {
+      stuck = false;
+    } else if (!_positioned) {
       first = 0;
       _positioned = true;
     }

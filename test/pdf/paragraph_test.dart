@@ -43,6 +43,12 @@ void main() {
           testStyle(naskh));
       expect(text(p.single), 'محمد لا \uFDFA');
     });
+    test('a vowel after a lam-alef form goes back onto the lam', () {
+      String letters(String s) =>
+          text(collectText(pw.TextSpan(text: s), testStyle(naskh)).single);
+      expect(letters('\uFEFB\u064E'), 'ل\u064Eا');
+      expect(letters('\uFEFB\u064B'), 'لا\u064B'); // tanween: on the alef
+    });
     test('a mark takes the style of its letter', () {
       final p = collectText(
               pw.TextSpan(text: 'ب', children: [
@@ -164,7 +170,14 @@ void main() {
   });
 
   test('no right-to-left letter: own order, given alignment', () {
-    for (final s in ['1 250,50 DA', '+213 555 12', '28/12/2026']) {
+    for (final s in [
+      '1 250,50 DA',
+      '+213 555 12',
+      '28/12/2026',
+      '٠٥٥٥ ١٢ ٣٤',
+      '١ ٢٥٠٫٥٠',
+      '٢٠٢٦-١٢-٣١',
+    ]) {
       final l = lay(s, rtl: true).single;
       expect(words(l), s.split(' '));
       expect(l.rtl, isTrue);
@@ -226,6 +239,14 @@ void main() {
       expect(lay('ا\n\nب').map((x) => x.pieces.isEmpty), [false, true, false]);
     });
     test('maxLines', () => expect(lay('ا\nب\nت', maxLines: 2).length, 2));
+  });
+
+  test('ltr() keeps groups of any digits in order', () {
+    expect(words(lay('هاتف ${ArabicText.ltr('٠٥٥٥ ١٢ ٣٤')} نص').single),
+        ['نص', '٠٥٥٥', '١٢', '٣٤', 'هاتف']);
+    // Arabic words inside it still read from right to left.
+    expect(words(lay('رمز ${ArabicText.ltr('A5 قميص أزرق')}').single),
+        ['A5', 'أزرق', 'قميص', 'رمز']);
   });
 
   test('two colours in one word stay joined', () {

@@ -63,13 +63,47 @@ void main() {
           ArabicText(List.filled(6, 'نص عربي طويل').join(' '),
               style: style, textAlign: align)
         ], width: 200));
-    final j = await lines(pw.TextAlign.justify),
-        s = await lines(pw.TextAlign.start);
+    final j = await lines(pw.TextAlign.justify);
+    final s = await lines(pw.TextAlign.start);
     expect(j.length, greaterThan(1));
-    for (final l in j.take(j.length - 1)) {
-      expect(l.first, closeTo(0, 0.5));
+    for (var i = 0; i < j.length - 1; i++) {
+      // Both edges: the last word drawn does not move, the first one does.
+      expect(s[i].first, greaterThan(1));
+      expect(j[i].first, closeTo(0, 0.5));
+      expect(j[i].last, closeTo(s[i].last, 0.5));
     }
     expect(j.last, s.last);
+  });
+
+  test('justify leaves a line of one word at its side', () async {
+    Future<List<double>> x(pw.TextAlign align) async => wordX(await renderPdf([
+          ArabicText('المستخدمين والاستراتيجيات للمستندات',
+              style: style, textAlign: align)
+        ], width: 130));
+    final start = await x(pw.TextAlign.start);
+    expect(start, hasLength(3));
+    expect(await x(pw.TextAlign.justify), start);
+  });
+
+  test('line spacing and scale', () async {
+    Future<double> gap({double spacing = 0, double scale = 1}) async {
+      final p = wordPositions(await renderPdf([
+        ArabicText('ا\nب\nت',
+            style: style.copyWith(lineSpacing: spacing),
+            textScaleFactor: scale),
+        ArabicText('ث', style: style),
+      ]));
+      expect(p[0].y - p[1].y, closeTo(p[1].y - p[2].y, 0.01));
+      if (scale == 1) {
+        // The last line has no space below it.
+        expect(p[2].y - p[3].y, closeTo(p[0].y - p[1].y - spacing, 0.01));
+      }
+      return p[0].y - p[1].y;
+    }
+
+    final plain = await gap();
+    expect(await gap(spacing: 7), closeTo(plain + 7, 0.01));
+    expect(await gap(spacing: 7, scale: 2), closeTo(2 * plain + 14, 0.01));
   });
 
   test('theme gives style, align and maxLines', () {

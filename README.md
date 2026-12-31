@@ -73,7 +73,11 @@ right-to-left text the Unicode rules put number groups separated by spaces from
 right to left, which is right for a list and wrong for a phone number. The same
 happens to a price next to Arabic words: `سعر 1 250,50` shows `250,50 1`. Write
 the thousands separator as a no-break space (U+00A0 or U+202F), or use `ltr()`.
-A price or phone number alone in its table cell is fine as it is.
+A price or phone number alone in its table cell is fine as it is. This holds for
+`123` and `١٢٣` alike.
+
+Coming from `pw.Text`: there is no `softWrap`, `overflow` or `tightBounds`, and an
+empty text or a last line break takes the height of a line.
 
 ## What you get
 

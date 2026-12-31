@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf_opentype/pdf_opentype.dart';
@@ -124,5 +126,87 @@ void main() {
     await doc.save();
     expect(f.drawn, ['1', 'سطر', '2', 'سطر', '3', 'سطر', '4', 'سطر', 'نهاية']);
     expect(doc.document.pdfPageList.pages.length, 2);
+  });
+
+  group('in a widget that is not ready to split at first', () {
+    // Container, SizedBox and other stateless widgets say they cannot span
+    // until their first layout, so MultiPage lays them out without saving.
+    final next = <String, pw.Widget Function(pw.TextStyle)>{
+      'a table': (s) => pw.Table(children: [
+            pw.TableRow(children: [ArabicText('A1', style: s)])
+          ]),
+      'a column': (s) => pw.Column(children: [ArabicText('A1', style: s)]),
+      'a paragraph': (s) => ArabicText('A1', style: s),
+    };
+    for (final MapEntry(:key, :value) in next.entries) {
+      test('followed by $key', () async {
+        final f = RecordingFont(loadFont('Amiri-Regular.ttf'));
+        final s = pw.TextStyle(font: f, fontSize: 20);
+        await (pw.Document()
+              ..addPage(pw.MultiPage(
+                  pageFormat: const PdfPageFormat(300, 300, marginAll: 30),
+                  build: (_) => [
+                        pw.SizedBox(height: 220),
+                        pw.Container(child: ArabicText('ملاحظة', style: s)),
+                        value(s),
+                      ])))
+            .save();
+        expect(f.drawn, ['ملاحظة', 'A1']);
+      });
+    }
+
+    test('no line runs into the bottom margin', () async {
+      final doc = pw.Document(compress: false)
+        ..addPage(pw.MultiPage(
+            pageFormat: const PdfPageFormat(300, 300, marginAll: 60),
+            build: (_) => [
+                  pw.Container(
+                      child: ArabicText(List.filled(12, 'abc').join('\n'),
+                          style: style)),
+                ]));
+      final words = wordPositions(latin1.decode(await doc.save()));
+      expect(words, hasLength(12));
+      // Amiri goes 0.6 em below the baseline.
+      expect(words.map((w) => w.y), everyElement(greaterThan(60 + 0.5 * 20)));
+    });
+  });
+
+  test('partitions of different lengths keep all their lines', () async {
+    final f = RecordingFont(loadFont('Amiri-Regular.ttf'));
+    final s = pw.TextStyle(font: f, fontSize: 20);
+    await (pw.Document()
+          ..addPage(pw.MultiPage(
+              pageFormat: PdfPageFormat.a6,
+              build: (_) => [
+                    pw.Partitions(children: [
+                      pw.Partition(
+                          child: ArabicText(List.filled(40, 'L').join('\n'),
+                              style: s)),
+                      pw.Partition(child: ArabicText('S\nS', style: s)),
+                    ]),
+                  ])))
+        .save();
+    expect(f.drawn.where((w) => w == 'L'), hasLength(40));
+    expect(f.drawn.where((w) => w == 'S'), hasLength(2));
+  });
+
+  test('a line taller than a page is an error, not an endless document', () {
+    final doc = pw.Document();
+    expect(
+        () => doc.addPage(pw.MultiPage(
+            pageFormat: const PdfPageFormat(300, 100),
+            build: (_) =>
+                [ArabicText('نص', style: testStyle(amiri, size: 80))])),
+        throwsA(isA<Exception>().having((e) => '$e', 'message',
+            allOf(contains('page'), isNot(contains('TooManyPages'))))));
+  });
+
+  test('empty text with the font in its own style', () async {
+    for (final s in ['', '\n', ' ']) {
+      await renderPdf([
+        ArabicText(s, style: pw.TextStyle(font: amiri)),
+        ArabicText.rich(pw.TextSpan(text: s, style: pw.TextStyle(font: amiri))),
+      ]);
+    }
   });
 }

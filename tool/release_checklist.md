@@ -14,7 +14,9 @@
      from the `hmtx` and `hhea` tables (`ComposedTtf` extends both);
    - `RichText` still splits text on `\s`, places left-to-right words in order
      and adds twice the letter spacing after each span, and `MultiPage` still
-     saves or restores a widget's context before each layout (`ArabicText`).
+     saves or restores a widget's context before each layout, except the first
+     one of a `StatelessWidget`, which follows a layout without a height
+     (`ArabicText`).
    Then widen the `pdf` constraint in `pubspec.yaml`.
 3. Open `example/invoice.pdf` in Chrome, select all, copy, and check that the
    words read correctly. Tests cannot see how readers reorder text.
