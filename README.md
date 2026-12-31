@@ -21,9 +21,10 @@ dependencies:
   pdf_opentype: ^0.2.0
 ```
 
-If the build then fails in `package:image` with "The method 'decodeLazy'
-isn't defined", which happens with `pdf` alone on Dart 3.5, add this to your
-app's `pubspec.yaml`:
+On Dart versions before 3.12 (Flutter's included), the build can fail in
+`package:image` with "The method 'decodeLazy' isn't defined". It happens with
+`pdf` alone too. Add this to your app's `pubspec.yaml`, and remove it once you
+are on Dart 3.12 or later, where it would hold `pdf` back:
 
 ```yaml
 dependency_overrides:
