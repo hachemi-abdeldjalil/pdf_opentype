@@ -139,7 +139,7 @@ class ArabicText extends pw.Widget with pw.SpanningWidget {
     }
     _shown.endLayout(end);
 
-    var width = constraints.minWidth;
+    var width = 0.0;
     for (final line in _lines) {
       final needed = line.wrapped ? constraints.maxWidth : line.width;
       if (needed > width) width = needed;

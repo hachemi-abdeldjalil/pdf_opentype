@@ -75,6 +75,12 @@ void main() {
       expect(pick(s, 'محمد'), same(naskh));
       expect(pick(s, 'Order'), same(helv));
     });
+    test('an ordinary font with Arabic letters is passed over', () {
+      final plain = pw.Font.ttf(loadFont('NotoNaskhArabic-VF.ttf'));
+      final s = testStyle(plain).copyWith(fontFallback: [amiri]);
+      expect(pick(s, 'محمد'), same(amiri));
+      expect(pick(s, 'Order'), same(plain));
+    });
     test(
         'a run with a character missing from an Arabic base goes to the fallback',
         () {
