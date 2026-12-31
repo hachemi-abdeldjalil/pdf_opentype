@@ -47,6 +47,15 @@ bool _tanween(int cp) => cp >= 0x064B && cp <= 0x064D;
 
 bool _isMark(int cp) => joiningTypeOf(cp) == JoiningType.T;
 
+/// Whether [cp] is one character for several words, such as U+FDFA. Its
+/// letters contain real spaces, so it has to stay whole.
+bool isWordLigature(int cp) {
+  final chars = presentationFormTable[cp]?.chars;
+  return chars != null &&
+      chars.contains(0x20) &&
+      chars.any((c) => c != 0x20 && !_isMark(c));
+}
+
 /// Splits a logical Arabic word into runs: `ltr` runs are numbers and
 /// Latin (with number punctuation between them), laid out left to right
 /// inside the right-to-left word; everything else is an `rtl` run.
@@ -89,10 +98,7 @@ PdfWord normalizePdfWord(String word) {
   final lamAlefAt = <int>[];
   for (final r in runes.reversed) {
     final f = presentationFormTable[r];
-    // Word ligatures such as U+FDFA contain real spaces: keep them whole.
-    if (f == null ||
-        (f.chars.contains(0x20) &&
-            f.chars.any((c) => c != 0x20 && !_isMark(c)))) {
+    if (f == null || isWordLigature(r)) {
       reversed.add(mirrorOf(r));
       continue;
     }
